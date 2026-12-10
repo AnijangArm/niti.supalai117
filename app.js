@@ -326,9 +326,15 @@ function viewProfile() {
     <select id="kind">${["CONTACT", "PLAN", "DISCOUNT", "OWNER", "AREA", "OTHER"].map((k) => `<option value="${k}">${KIND_TH[k]}</option>`).join("")}</select>
     <p class="muted" id="kindHint"></p>
     <label>รายละเอียด</label><textarea id="detail" rows="3"></textarea>
+    <label>รูปภาพประกอบ (ไม่บังคับ)</label>
+    <input type="file" id="reqImg" accept="image/*" />
+    <img id="reqPrev" class="preview hidden" alt="รูปแนบ" />
     <button id="btnReq">ส่งคำขอ</button>
   </div>
-  <div class="card"><h2>ติดต่อนิติฯ</h2><div class="muted">${esc(me.village?.name)}<br>${esc(me.village?.address)}</div></div>
+  <div class="card" id="contact"><h2>ติดต่อนิติฯ</h2><div class="muted">${esc(me.village?.name)}<br>${esc(me.village?.address)}</div>
+    ${me.village?.phone ? `<a href="tel:${esc(String(me.village.phone).replace(/[^0-9+]/g, ""))}"><button class="ghost">โทร ${esc(me.village.phone)}</button></a>` : ""}
+    ${me.village?.contact_url ? `<button id="btnContact">${esc(me.village.contact_label || "ติดต่อนิติฯ")}</button>` : ""}
+  </div>
   <div class="card"><h2>ยกเลิกการผูกบ้าน ${esc(h?.house_no)}</h2>
     <p class="muted">LINE นี้จะไม่เห็นข้อมูลและไม่ได้รับแจ้งเตือนของบ้านนี้อีก</p>
     <button class="danger" id="btnUnlink">ยกเลิกการผูก</button>
@@ -352,10 +358,34 @@ function bindProfile() {
   const hint = () => (document.getElementById("kindHint").textContent = HINT[k.value] ?? "");
   k.onchange = hint;
   hint();
+  let reqImage = null;
+  document.getElementById("reqImg").onchange = async (ev) => {
+    const f = ev.target.files[0];
+    const prev = document.getElementById("reqPrev");
+    if (!f) {
+      reqImage = null;
+      prev.classList.add("hidden");
+      return;
+    }
+    const { dataUrl } = await resizeImage(f);
+    reqImage = dataUrl.split(",")[1];
+    prev.src = dataUrl;
+    prev.classList.remove("hidden");
+  };
+  const bc = document.getElementById("btnContact");
+  if (bc) bc.onclick = () => {
+    const url = me.village.contact_url;
+    if (url.startsWith("https://")) liff.openWindow({ url, external: false });
+    else location.href = url;
+  };
+  if (window.__scrollContact) {
+    window.__scrollContact = false;
+    setTimeout(() => document.getElementById("contact")?.scrollIntoView({ behavior: "smooth" }), 50);
+  }
   document.getElementById("btnReq").onclick = async (e) => {
     e.target.disabled = true;
     try {
-      await api("request", { house_id: houseId, kind: k.value, detail: document.getElementById("detail").value });
+      await api("request", { house_id: houseId, kind: k.value, detail: document.getElementById("detail").value, image_base64: reqImage || undefined });
       setFlash("ok", "ส่งคำขอแล้ว นิติฯ จะแจ้งผลทาง LINE");
       await load();
       location.hash = "#notices";
@@ -422,6 +452,7 @@ window.addEventListener("hashchange", () => me && render());
     const v = new URLSearchParams(location.search).get("v");
     if (v && !location.hash) location.hash = "#" + (v === "plan" || v === "contact" ? "profile" : v);
     if (v === "plan") window.__preKind = "PLAN";
+    if (v === "contact") window.__scrollContact = true;
     await load();
     render();
   } catch (err) {
