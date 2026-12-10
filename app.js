@@ -42,11 +42,20 @@ async function api(action, payload = {}) {
   const data = await res.json();
   if (!data.ok) {
     if (data.code === "AUTH") {
+      // ใน LINE (LIFF browser) ไม่ต้อง login ใหม่ — โหลดหน้าใหม่ครั้งเดียวเพื่อรับ token ใหม่
+      if (liff.isInClient()) {
+        if (!sessionStorage.getItem("vo_reloaded")) {
+          sessionStorage.setItem("vo_reloaded", "1");
+          location.reload();
+        }
+        throw new Error("กรุณาปิดหน้านี้แล้วเปิดจากเมนูใน LINE อีกครั้ง");
+      }
       liff.logout();
       liff.login({ redirectUri: location.href });
     }
     throw new Error(data.error || "ระบบขัดข้อง");
   }
+  sessionStorage.removeItem("vo_reloaded");
   return data;
 }
 
@@ -400,6 +409,13 @@ window.addEventListener("hashchange", () => me && render());
 (async function main() {
   try {
     await liff.init({ liffId: CFG.LIFF_ID });
+    // เปิดจากลิงก์ธรรมดาในแอป LINE (in-app browser ที่ไม่ใช่ LIFF) → ส่งต่อไปเปิดแบบ LIFF ใน LINE เพื่อไม่ต้อง login ซ้ำ
+    if (!liff.isInClient() && /\bLine\//i.test(navigator.userAgent) && !sessionStorage.getItem("vo_liff_redirect")) {
+      sessionStorage.setItem("vo_liff_redirect", "1");
+      const v = new URLSearchParams(location.search).get("v") || (location.hash ? location.hash.slice(1) : "");
+      location.replace(`https://liff.line.me/${CFG.LIFF_ID}${v ? `?v=${encodeURIComponent(v)}` : ""}`);
+      return;
+    }
     if (!liff.isLoggedIn()) return liff.login({ redirectUri: location.href });
     idToken = liff.getIDToken();
     // Rich menu เปิดด้วย https://liff.line.me/<LIFF_ID>?v=pay|balance|receipts|notices|profile|plan|contact
