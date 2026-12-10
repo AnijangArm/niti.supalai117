@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>นิติบุคคลหมู่บ้าน</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root { --navy:#13294b; --teal:#12907f; --teal-soft:#e7f5f2; --line:#e5e7eb; --muted:#6b7280; --danger:#c0392b; --amber:#b7791f; --bg:#f6f7f9; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:'Sarabun',system-ui,sans-serif; background:var(--bg); color:#111827; font-size:16px; }
+    header { background:var(--navy); color:#fff; padding:14px 16px; position:sticky; top:0; z-index:5; }
+    header .t { font-weight:700; }
+    header .s { font-size:12px; opacity:.75; }
+    main { padding:12px 12px 90px; max-width:640px; margin:0 auto; }
+    .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
+    .card h2 { font-size:16px; margin:0 0 8px; }
+    .big { font-size:28px; font-weight:700; }
+    .muted { color:var(--muted); font-size:13px; }
+    .row { display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px dashed var(--line); }
+    .row:last-child { border-bottom:0; }
+    label { display:block; font-size:14px; margin:10px 0 4px; }
+    input, select, textarea { width:100%; padding:10px; border:1px solid var(--line); border-radius:10px; font:inherit; background:#fff; }
+    button { font:inherit; border:0; border-radius:10px; padding:12px; width:100%; background:var(--teal); color:#fff; font-weight:600; margin-top:12px; }
+    button.ghost { background:#fff; color:var(--navy); border:1px solid var(--line); }
+    button.danger { background:#fff; color:var(--danger); border:1px solid #f3c3bd; }
+    button:disabled { opacity:.5; }
+    nav { position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid var(--line); display:grid; grid-template-columns:repeat(5,1fr); padding-bottom:env(safe-area-inset-bottom); }
+    nav a { text-align:center; padding:10px 2px; font-size:12px; color:var(--muted); text-decoration:none; }
+    nav a.on { color:var(--teal); font-weight:700; }
+    .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; background:#eef0f3; color:#374151; white-space:nowrap; }
+    .b-ok { background:var(--teal-soft); color:var(--teal); } .b-warn { background:#fdf3e1; color:var(--amber); } .b-bad { background:#fdecea; color:var(--danger); }
+    .months { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; }
+    .m { text-align:center; padding:6px 2px; border-radius:8px; font-size:12px; background:#eef0f3; }
+    .m.FULL { background:var(--teal-soft); color:var(--teal); } .m.PARTIAL, .m.DUE { background:#fdf3e1; color:var(--amber); } .m.OVERDUE { background:#fdecea; color:var(--danger); }
+    .alert { padding:10px 12px; border-radius:10px; font-size:14px; margin-bottom:12px; }
+    .alert.ok { background:var(--teal-soft); color:#0b6b5e; } .alert.err { background:#fdecea; color:var(--danger); } .alert.info { background:#eef4ff; color:#1e3a8a; }
+    img.preview { max-width:100%; border-radius:10px; margin-top:8px; }
+    .check { display:flex; gap:8px; align-items:flex-start; font-size:14px; } .check input { width:auto; margin-top:4px; }
+    .hidden { display:none !important; }
+    .seg { display:flex; gap:6px; } .seg button { margin-top:0; }
+  </style>
+</head>
+<body>
+  <header><div class="t" id="village">นิติบุคคลหมู่บ้าน</div><div class="s" id="asof">กำลังโหลด…</div></header>
+  <main id="app"><div class="card">กำลังเปิด…</div></main>
+  <nav id="nav" class="hidden">
+    <a href="#balance" data-v="balance">ยอดค้าง</a>
+    <a href="#pay" data-v="pay">แจ้งชำระ</a>
+    <a href="#receipts" data-v="receipts">ใบเสร็จ</a>
+    <a href="#notices" data-v="notices">แจ้งเตือน</a>
+    <a href="#profile" data-v="profile">โปรไฟล์</a>
+  </nav>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="config.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
