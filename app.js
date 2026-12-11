@@ -156,6 +156,7 @@ function viewPay() {
     </div>
     <label>ช่องทาง</label>
     <select id="method">${methods.map((m) => `<option value="${esc(m.code)}">${esc(m.name_th)}</option>`).join("")}</select>
+    ${!methods.some((m) => !m.is_cash) && !(me.banks ?? []).length ? `<div class="muted" style="margin-top:6px">ขณะนี้แจ้งชำระผ่าน LINE ได้เฉพาะเงินสด — ช่องทางโอนเงินจะเปิดเมื่อนิติฯ ตั้งค่าบัญชีรับโอนเรียบร้อย</div>` : ""}
     <div id="periodBox"><label>งวดที่ชำระ</label>
     ${open.length ? open.map((o, i) => `<div class="check"><input type="checkbox" class="per" data-amt="${o.outstanding}" data-label="${esc(o.billing_no)}" ${i === 0 ? "checked" : ""} id="per${i}" /><label for="per${i}" style="margin:0">${esc(o.billing_no)} — ${baht(o.outstanding)} บาท</label></div>`).join("") : `<div class="muted">ไม่มียอดค้าง (ชำระล่วงหน้าได้ — ยอดเกินเก็บเป็นเครดิต)</div>`}
     </div>
