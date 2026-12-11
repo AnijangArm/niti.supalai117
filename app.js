@@ -19,6 +19,8 @@ const thDateTime = (iso) => (iso ? `${thDate(iso)} ${new Date(iso).toLocaleTimeS
 const STATUS = {
   NEW: ["รอนิติฯ รับเรื่อง (sync ทุก 1 ชม.)", ""],
   WAIT_CASH: ["รอนิติฯ ยืนยันรับเงินสด", "b-warn"],
+  WAIT_REVIEW: ["รอนิติฯ ตรวจสอบ", "b-warn"],
+  ACCEPTED: ["รับเงินแล้ว ออกใบเสร็จ", "b-ok"],
   IN_APPROVAL: ["รออนุมัติ", "b-warn"],
   APPROVED: ["อนุมัติแล้ว", "b-ok"],
   RETURNED: ["ส่งกลับ", "b-bad"],
@@ -143,10 +145,20 @@ function viewPay() {
   const methods = me.methods ?? [];
   return `${msg()}
   <div class="card">${houseSelect()}
+    <label>ชำระค่าอะไร</label>
+    <div class="radios">
+      <label class="radio"><input type="radio" name="paycat" value="COMMON" checked /> ค่าส่วนกลาง</label>
+      <label class="radio"><input type="radio" name="paycat" value="OTHER" /> อื่นๆ</label>
+    </div>
+    <div id="otherBox" class="hidden">
+      <label for="paydetail">ระบุว่าเป็นค่าอะไร <span class="req">*</span></label>
+      <input id="paydetail" maxlength="100" placeholder="เช่น ค่าบัตรผ่าน, ค่าปรับ" />
+    </div>
     <label>ช่องทาง</label>
     <select id="method">${methods.map((m) => `<option value="${esc(m.code)}">${esc(m.name_th)}</option>`).join("")}</select>
-    <label>งวดที่ชำระ</label>
+    <div id="periodBox"><label>งวดที่ชำระ</label>
     ${open.length ? open.map((o, i) => `<div class="check"><input type="checkbox" class="per" data-amt="${o.outstanding}" data-label="${esc(o.billing_no)}" ${i === 0 ? "checked" : ""} id="per${i}" /><label for="per${i}" style="margin:0">${esc(o.billing_no)} — ${baht(o.outstanding)} บาท</label></div>`).join("") : `<div class="muted">ไม่มียอดค้าง (ชำระล่วงหน้าได้ — ยอดเกินเก็บเป็นเครดิต)</div>`}
+    </div>
     <div id="transfer">
       <div id="banks" class="muted" style="margin-top:10px">${(me.banks ?? []).map((b) => `โอนเข้า: <b>${esc(b.bank_name)}</b> ${esc(b.account_no)} (${esc(b.account_name)})`).join("<br>")}</div>
       ${(me.banks ?? []).length > 1 ? `<label>บัญชีที่โอนเข้า</label><select id="bankacc">${me.banks.map((b) => `<option value="${b.id}">${esc(b.bank_name)} ${esc(b.account_no)}</option>`).join("")}</select>` : ""}
@@ -166,7 +178,9 @@ function viewPay() {
     <button id="btnPay">ยืนยันแจ้งชำระ</button>
   </div>`;
 }
+const payCat = () => document.querySelector('input[name="paycat"]:checked')?.value || "COMMON";
 function sumPeriods() {
+  if (payCat() !== "COMMON") return;
   const ch = [...document.querySelectorAll(".per:checked")];
   const total = ch.reduce((a, c) => a + Number(c.dataset.amt), 0);
   if (ch.length) document.getElementById("amount").value = total.toFixed(2);
@@ -182,6 +196,16 @@ function bindPay() {
   method.onchange = syncMethod;
   syncMethod();
   document.querySelectorAll(".per").forEach((c) => (c.onchange = sumPeriods));
+  const syncCat = () => {
+    const other = payCat() === "OTHER";
+    document.getElementById("otherBox").classList.toggle("hidden", !other);
+    document.getElementById("periodBox").classList.toggle("hidden", other);
+    if (other) {
+      document.getElementById("amount").value = "";
+      document.getElementById("paydetail").focus();
+    } else sumPeriods();
+  };
+  document.querySelectorAll('input[name="paycat"]').forEach((r) => (r.onchange = syncCat));
   sumPeriods();
   document.getElementById("slip").onchange = (e) => e.target.files[0] && readSlip(e.target.files[0]);
   document.getElementById("btnPay").onclick = submitPay;
@@ -241,8 +265,14 @@ async function readSlip(file) {
 
 async function submitPay(e) {
   const m = me.methods.find((x) => x.code === document.getElementById("method").value);
-  const periods = [...document.querySelectorAll(".per:checked")].map((c) => c.dataset.label).join(", ");
-  const body = { house_id: houseId, method_code: m.code, amount: document.getElementById("amount").value, period_note: periods };
+  const cat = payCat();
+  const detail = document.getElementById("paydetail").value.trim();
+  if (cat === "OTHER" && !detail) {
+    document.getElementById("paydetail").focus();
+    return alert("กรุณาระบุว่าชำระค่าอะไร");
+  }
+  const periods = cat === "COMMON" ? [...document.querySelectorAll(".per:checked")].map((c) => c.dataset.label).join(", ") : "";
+  const body = { house_id: houseId, pay_category: cat, pay_detail: cat === "OTHER" ? detail : "", method_code: m.code, amount: document.getElementById("amount").value, period_note: periods };
   if (!m.is_cash) {
     if (!slip) return alert("กรุณาแนบรูปสลิป");
     Object.assign(body, {
@@ -256,7 +286,7 @@ async function submitPay(e) {
       ocr_raw: slip.ocr,
     });
   }
-  if (!confirm(`ยืนยันแจ้งชำระ ${baht(body.amount)} บาท ?`)) return;
+  if (!confirm(`ยืนยันแจ้งชำระ${cat === "OTHER" ? ` ค่า${detail.replace(/^ค่า/, "")}` : "ค่าส่วนกลาง"} ${baht(body.amount)} บาท ?`)) return;
   e.target.disabled = true;
   try {
     const r = await api("submit", body);
@@ -305,7 +335,7 @@ function viewNotices() {
     ${(me.notices ?? []).length ? me.notices.map((n) => `<div class="row"><div>${esc(n.body)}<div class="muted">${thDateTime(n.created_at)}</div></div></div>`).join("") : `<div class="muted">ยังไม่มี</div>`}
   </div>
   <div class="card"><h2>ประวัติการแจ้งชำระ</h2>
-    ${(me.submissions ?? []).length ? me.submissions.map((s) => `<div class="row"><div>บ้าน ${esc(s.house_no)} · ${baht(s.amount)} บาท<div class="muted">${thDateTime(s.created_at)} ${s.method_code === "CASH" ? "· เงินสด" : ""}${s.note ? ` · ${esc(s.note)}` : ""}</div></div><div>${badge(s.status)}</div></div>`).join("") : `<div class="muted">ยังไม่มี</div>`}
+    ${(me.submissions ?? []).length ? me.submissions.map((s) => `<div class="row"><div>บ้าน ${esc(s.house_no)} · ${s.pay_category === "OTHER" ? `อื่นๆ: ${esc(s.pay_detail)}` : "ค่าส่วนกลาง"} · ${baht(s.amount)} บาท<div class="muted">${thDateTime(s.created_at)} ${s.method_code === "CASH" ? "· เงินสด" : ""}${s.note ? ` · ${esc(s.note)}` : ""}</div></div><div>${badge(s.status)}</div></div>`).join("") : `<div class="muted">ยังไม่มี</div>`}
   </div>
   <div class="card"><h2>คำขอ</h2>
     ${(me.requests ?? []).length ? me.requests.map((r) => `<div class="row"><div>${esc(KIND_TH[r.kind] ?? r.kind)}: ${esc(r.detail)}<div class="muted">${thDateTime(r.created_at)}${r.note ? ` · ${esc(r.note)}` : ""}</div></div><div>${badge(r.status)}</div></div>`).join("") : `<div class="muted">ยังไม่มี</div>`}
