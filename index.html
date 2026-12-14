@@ -37,6 +37,12 @@
     .alert { padding:10px 12px; border-radius:10px; font-size:14px; margin-bottom:12px; }
     .alert.ok { background:var(--teal-soft); color:#0b6b5e; } .alert.err { background:#fdecea; color:var(--danger); } .alert.info { background:#eef4ff; color:#1e3a8a; }
     img.preview { max-width:100%; border-radius:10px; margin-top:8px; }
+    .filepick { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:6px 0; position:relative; }
+    .filepick-input { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+    .filepick-btn { display:inline-flex; align-items:center; gap:6px; padding:10px 16px; border-radius:12px; border:1.5px solid #12907F; background:#fff; color:#0e7a6b; font-weight:700; font-size:15px; cursor:pointer; margin:0; }
+    .filepick-btn:active { background:#e7f5f2; }
+    .filepick-name { font-size:13px; color:#6b7a8c; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%; }
+    .filepick-name.has { color:#13294b; font-weight:600; }
     .cgrp { margin:12px 0 2px; font-size:13px; font-weight:700; color:#12907F; }
     .callbtn { align-self:center; display:inline-block; padding:8px 16px; border-radius:999px; background:#12907F; color:#fff; text-decoration:none; font-weight:600; white-space:nowrap; }
     .sigpad { width:100%; height:170px; border:1.5px dashed #94a3b8; border-radius:10px; background:#fff; touch-action:none; display:block; }

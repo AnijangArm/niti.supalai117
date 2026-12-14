@@ -33,6 +33,18 @@ const STATUS = {
 };
 const MONTH_TH = { FULL: "ครบ", PARTIAL: "บางส่วน", OVERDUE: "ค้าง", DUE: "รอชำระ", FUTURE: "ล่วงหน้า", NONE: "-" };
 const PLAN_TH = { M1: "รายเดือน", M6: "ราย 6 เดือน", M12: "รายปี" };
+// ปุ่มเลือกไฟล์ — หน้าตาเดียวกันทุกหน้า (input จริงซ่อนไว้ กดที่ปุ่ม)
+const filePick = (id, accept, label = "เลือกไฟล์") =>
+  `<div class="filepick"><input type="file" id="${id}" accept="${accept}" class="filepick-input" /><label for="${id}" class="filepick-btn">📎 ${esc(label)}</label><span class="filepick-name" data-for="${id}">ยังไม่ได้เลือกไฟล์</span></div>`;
+document.addEventListener("change", (e) => {
+  const t = e.target;
+  if (!(t instanceof HTMLInputElement) || t.type !== "file") return;
+  const sp = document.querySelector(`.filepick-name[data-for="${t.id}"]`);
+  if (sp) {
+    sp.textContent = t.files?.[0]?.name || "ยังไม่ได้เลือกไฟล์";
+    sp.classList.toggle("has", !!t.files?.length);
+  }
+});
 const badge = (s) => `<span class="badge ${STATUS[s]?.[1] ?? ""}">${esc(STATUS[s]?.[0] ?? s)}</span>`;
 
 async function api(action, payload = {}) {
@@ -126,11 +138,11 @@ function viewBalance() {
     ${h.provisional ? `<div class="alert info" style="margin-top:8px">รอนิติฯ ยืนยันการผูกบัญชีในรอบ sync ถัดไป</div>` : ""}
     <div class="muted" style="margin-top:8px">ยอดค้างชำระรวม</div>
     <div class="big" style="color:${Number(d?.outstanding) > 0 ? "var(--danger)" : "var(--teal)"}">${d ? baht(d.outstanding) : "-"} บาท</div>
-    ${Number(d?.credit) > 0 ? `<div class="muted">เครดิตคงเหลือ ${baht(d.credit)} บาท (หักงวดถัดไปอัตโนมัติ)</div>` : ""}
+    ${Number(d?.credit) > 0 ? `<div class="muted">เครดิตคงเหลือ ${baht(d.credit)} บาท (หักจากยอดที่ต้องชำระให้อัตโนมัติ)</div>` : ""}
     <button onclick="location.hash='#pay'">แจ้งชำระเงิน</button>
   </div>
   <div class="card"><h2>รายการค้างชำระ</h2>
-    ${open.length ? open.map((o) => `<div class="row"><div>${esc(o.billing_no)}<div class="muted">${o.period_start ? `${thDate(o.period_start)} – ${thDate(o.period_end)}` : o.kind === "OPENING" ? "ยอดยกมา" : esc(o.kind)} · ครบกำหนด ${thDate(o.due_date)}</div></div><div><b>${baht(o.outstanding)}</b></div></div>`).join("") : `<div class="muted">ไม่มียอดค้าง</div>`}
+    ${open.length ? open.map((o) => `<div class="row"><div>${esc(o.billing_no)}<div class="muted">${o.period_start ? `${thDate(o.period_start)} – ${thDate(o.period_end)}` : o.kind === "OPENING" ? "ยอดยกมา" : esc(o.kind)} · ครบกำหนด ${thDate(o.due_date)}</div>${Number(o.credit_used) > 0 ? `<div class="muted">หักเครดิตแล้ว ${baht(o.credit_used)} บาท</div>` : ""}</div><div><b>${baht(o.outstanding)}</b></div></div>`).join("") : `<div class="muted">ไม่มียอดค้าง</div>`}
   </div>
   <div class="card"><h2>สถานะรายเดือน ปี ${new Date().getFullYear() + 543}</h2>
     <div class="months">${[...(d?.months ?? [])].sort((a, b) => a.month.localeCompare(b.month)).map((m) => `<div class="m ${m.status}">${TH_M[Number(m.month.slice(5, 7)) - 1]}<br>${MONTH_TH[m.status] ?? ""}</div>`).join("") || `<div class="muted" style="grid-column:1/-1">ยังไม่มียอดเรียกเก็บปีนี้</div>`}</div>
@@ -176,6 +188,7 @@ function viewPay() {
       <label>รายการที่ชำระ <span class="muted" style="font-weight:normal">(ต้องเลือกรายการเก่าก่อน)</span></label>
       <div id="itemsBox"></div>
       <div id="ontop"></div>
+      <div id="creditBox"></div>
     </div>
     <label>ช่องทาง</label>
     <select id="method">${methods.map((m) => `<option value="${esc(m.code)}" ${m === (methods.find((x) => !x.is_cash) ?? methods[0]) ? "selected" : ""}>${esc(m.name_th)}</option>`).join("")}</select>
@@ -186,7 +199,7 @@ function viewPay() {
       <div id="banks" class="muted" style="margin-top:10px">${(me.banks ?? []).map((b) => `โอนเข้า: <b>${esc(b.bank_name)}</b> ${esc(b.account_no)} (${esc(b.account_name)})`).join("<br>")}</div>
       ${(me.banks ?? []).length > 1 ? `<label>บัญชีที่โอนเข้า</label><select id="bankacc">${me.banks.map((b) => `<option value="${b.id}">${esc(b.bank_name)} ${esc(b.account_no)}</option>`).join("")}</select>` : ""}
       <label>รูปสลิป</label>
-      <input type="file" id="slip" accept="image/*" />
+      ${filePick("slip", "image/*", "เลือกรูปสลิป")}
       <div id="ocrState" class="muted"></div>
       <img id="prev" class="preview hidden" alt="สลิป" />
     </div>
@@ -243,7 +256,7 @@ function renderItems() {
     box.innerHTML = `<div class="muted">ไม่มีรายการที่ต้องชำระ</div>`;
   } else {
     box.innerHTML = list.map((it, i) => `<label class="pick" for="pi${i}"><input type="checkbox" class="pitem round" id="pi${i}" data-i="${i}" ${i === 0 ? "checked" : i > 1 ? "disabled" : ""} />
-      <span class="ptext">${esc(it.label)}${it.isBlock ? `<span class="muted"> · ลด ${Number(it.discount_pct)}%</span>` : ""}${it.compliance ? ` <span class="tag">ส่วนลดระเบียบ</span>` : ""}</span><b>${baht(it.amount)}</b></label>`).join("") +
+      <span class="ptext">${esc(it.label)}${it.isBlock ? `<span class="muted"> · ลด ${Number(it.discount_pct)}%</span>` : ""}${it.compliance ? ` <span class="tag">ส่วนลดระเบียบ</span>` : ""}${Number(it.credit_used) > 0 ? `<br><span class="muted">หักเครดิตแล้ว ${baht(it.credit_used)} บาท</span>` : ""}</span><b>${baht(it.amount)}</b></label>`).join("") +
       (list.length > 1 ? `<button class="ghost" id="btnAll" style="margin-top:6px">เลือกทั้งหมด</button>` : "");
     const boxes = [...box.querySelectorAll(".pitem")];
     boxes.forEach((c, i) => (c.onchange = () => {
@@ -259,11 +272,24 @@ function renderItems() {
   document.getElementById("ontop").innerHTML = comp ? `<div class="alert ok" style="margin-top:8px">ได้รับส่วนลดทำตามระเบียบเพิ่ม ${Number(payData().compliance_pct)}% (อนุมัติแล้ว)</div>` : "";
   updateTotal();
 }
+/** ยอดสุทธิหลังหักเครดิต — สูตรเดียวกับโปรแกรมและ Apps Script */
+function netOf(items) {
+  const gross = items.reduce((a, x) => a + Math.round(Number(x.amount) * 100), 0);
+  const blk = items.find((x) => x.isBlock);
+  const avail = Math.round(Number(payData().credit || 0) * 100) + (blk ? Math.round(Number(blk.credit_release || 0) * 100) : 0);
+  const ded = Math.min(avail, gross);
+  return { gross: gross / 100, credit: ded / 100, total: (gross - ded) / 100 };
+}
 function updateTotal() {
   if (payCat() !== "COMMON") return;
-  const total = selectedItems().reduce((a, x) => a + Math.round(Number(x.amount) * 100), 0) / 100;
-  document.getElementById("amount").value = total ? total.toFixed(2) : "";
-  renderQr(total);
+  const n = netOf(selectedItems());
+  document.getElementById("amount").value = n.total ? n.total.toFixed(2) : "";
+  const cb = document.getElementById("creditBox");
+  if (cb)
+    cb.innerHTML = n.credit > 0
+      ? `<div class="alert info" style="margin-top:8px">ยอดรายการ ${baht(n.gross)} บาท<br>หักเครดิตคงเหลือ <b>−${baht(n.credit)}</b> บาท<br>ยอดที่ต้องชำระ <b>${baht(n.total)}</b> บาท${n.total === 0 ? "<br>เครดิตครอบคลุมยอดแล้ว ไม่ต้องชำระเพิ่ม" : ""}</div>`
+      : "";
+  renderQr(n.total);
 }
 function bindPay() {
   bindHouseSelect();
@@ -362,6 +388,7 @@ async function submitPay(e) {
   }
   const items = cat === "COMMON" ? selectedItems() : [];
   if (cat === "COMMON" && !items.length) return alert("กรุณาเลือกรายการที่จะชำระ");
+  if (cat === "COMMON" && netOf(items).total === 0) return alert("เครดิตคงเหลือครอบคลุมยอดที่เลือกแล้ว ไม่ต้องชำระเพิ่ม — ระบบจะหักให้อัตโนมัติเมื่อออกบิล");
   const periods = items.map((x) => x.label).join(", ");
   const body = { house_id: houseId, pay_category: cat, pay_detail: cat === "OTHER" ? detail : "", method_code: m.code, amount: document.getElementById("amount").value, period_note: periods };
   if (cat === "COMMON") Object.assign(body, { pay_plan: payPlan(), pay_items: items.map((x) => x.key) });
@@ -394,8 +421,12 @@ async function submitPay(e) {
 }
 
 function viewReceipts() {
-  const rs = (me.receipts ?? []).filter((r) => Number(r.house_id) === houseId);
+  // ย้อนหลังสูงสุด 6 เดือน (ใบเก่ากว่านั้นขอได้ที่นิติฯ)
+  const since = new Date();
+  since.setMonth(since.getMonth() - 6);
+  const rs = (me.receipts ?? []).filter((r) => Number(r.house_id) === houseId && new Date(r.issued_at) >= since).sort((a, b) => (a.issued_at < b.issued_at ? 1 : -1));
   return `${msg()}<div class="card">${houseSelect()}<h2 style="margin-top:10px">ใบเสร็จรับเงิน</h2>
+    <div class="muted">ย้อนหลัง 6 เดือน (ตั้งแต่ ${thDate(since.toISOString())}) · ใบที่เก่ากว่านี้ติดต่อขอได้ที่นิติฯ</div>
     ${rs.length ? rs.map((r) => `<div class="row"><div>${esc(r.receipt_no)}<div class="muted">${thDate(r.issued_at)} · ${baht(r.amount)} บาท ${r.status === "VOIDED" ? "· ยกเลิกแล้ว" : ""}</div></div><div><button class="ghost dl" data-no="${esc(r.receipt_no)}" style="margin:0;padding:8px 12px;width:auto">PDF</button></div></div>`).join("") : `<div class="muted">ยังไม่มีใบเสร็จ (ออกให้หลังนิติฯ อนุมัติ)</div>`}
   </div>`;
 }
@@ -443,8 +474,8 @@ function viewProfile() {
     <button class="ghost" onclick="location.hash='#link'">ผูกบ้านเพิ่ม</button>
   </div>
   <div class="card"><h2>ส่วนลดค่าส่วนกลาง (ปฏิบัติตามระเบียบ)</h2>
-    <p class="muted">${house()?.data?.compliance ? "บ้านนี้ได้รับส่วนลดแล้ว" : "ยื่นแบบคำขอพร้อมเซ็นผ่าน LINE ได้เลย"}</p>
-    <button class="ghost" onclick="location.hash='#discount'">${house()?.data?.compliance ? "ดูรายละเอียด" : "ยื่นคำขอส่วนลด"}</button>
+    <div class="row" style="border:0"><div class="muted">สถานะ</div><div>${dBadge(discOf().state)}</div></div>
+    <button class="ghost" onclick="location.hash='#discount'">${discOf().state === "NONE" ? "ยื่นคำขอส่วนลด" : "ดูสถานะ / เอกสาร"}</button>
   </div>
   <div class="card">${houseSelect()}
     <h2 style="margin-top:10px">ส่งคำขอถึงนิติฯ</h2>
@@ -453,7 +484,7 @@ function viewProfile() {
     <p class="muted" id="kindHint"></p>
     <label>รายละเอียด</label><textarea id="detail" rows="3"></textarea>
     <label>รูปภาพประกอบ (ไม่บังคับ)</label>
-    <input type="file" id="reqImg" accept="image/*" />
+    ${filePick("reqImg", "image/*", "เลือกรูปภาพ")}
     <img id="reqPrev" class="preview hidden" alt="รูปแนบ" />
     <button id="btnReq">ส่งคำขอ</button>
   </div>
@@ -560,16 +591,41 @@ const pendingDiscount = () =>
   (me.requests ?? []).find((r) => r.kind === "DISCOUNT" && r.house_no === house()?.house_no && ["NEW", "RECEIVED", "IN_APPROVAL"].includes(r.status));
 let sigDirty = false;
 let discFile = null; // { base64, mime }
+const DSTATE = {
+  APPROVED: ["ได้รับอนุมัติแล้ว", "b-ok"],
+  APPROVED_FUTURE: ["อนุมัติแล้ว (รอวันเริ่มมีผล)", "b-ok"],
+  PENDING: ["รอพิจารณา", "b-warn"],
+  RETURNED: ["รอพิจารณา (กำลังตรวจเพิ่มเติม)", "b-warn"],
+  REJECTED: ["ไม่ได้รับอนุมัติ", "b-bad"],
+  REVOKED: ["ถูกยกเลิกสิทธิ์", "b-bad"],
+  EXPIRED: ["สิทธิ์หมดอายุ", "b-bad"],
+  NONE: ["ยังไม่ได้ยื่นคำขอ", ""],
+};
+const discOf = () => {
+  const d = house()?.data?.discount ?? null;
+  // คำขอที่เพิ่งยื่นแต่นิติฯ ยังไม่ซิงก์ → ถือว่ารอพิจารณา
+  if (pendingDiscount() && (!d || !["APPROVED", "APPROVED_FUTURE", "PENDING", "RETURNED"].includes(d.state)))
+    return { ...(d ?? { docs: [], history: [] }), state: "PENDING", note: "นิติฯ จะรับเรื่องในรอบซิงก์ถัดไป" };
+  return d ?? { state: house()?.data?.compliance ? "APPROVED" : "NONE", docs: [], history: [], from: house()?.data?.compliance?.from, to: house()?.data?.compliance?.to };
+};
+const dBadge = (st) => `<span class="badge ${DSTATE[st]?.[1] ?? ""}">${esc(DSTATE[st]?.[0] ?? st)}</span>`;
 function viewDiscount() {
-  const h = house();
-  const comp = h?.data?.compliance;
-  const pend = pendingDiscount();
-  const head = `${msg()}<div class="card">${houseSelect()}<h2 style="margin-top:10px">ขอส่วนลดค่าส่วนกลาง (ปฏิบัติตามระเบียบ)</h2>`;
-  if (comp)
-    return `${head}<div class="alert ok">บ้านนี้ได้รับส่วนลดทำตามระเบียบแล้ว ตั้งแต่ ${thDate(comp.from)}${comp.to ? ` ถึง ${thDate(comp.to)}` : ""} — ระบบหักให้อัตโนมัติในหน้าแจ้งชำระ</div></div>`;
-  if (pend)
-    return `${head}<div class="alert info">มีคำขอรอพิจารณาอยู่ (ยื่นเมื่อ ${thDateTime(pend.created_at)}) · สถานะ ${badge(pend.status)}<br>นิติฯ จะแจ้งผลทาง LINE</div></div>`;
-  return `${head}
+  const d = discOf();
+  const canApply = ["NONE", "REJECTED", "REVOKED", "EXPIRED"].includes(d.state);
+  const period = d.from ? `ตั้งแต่ ${thDate(d.from)}${d.to ? ` ถึง ${thDate(d.to)}` : " (ไม่มีกำหนดสิ้นสุด)"}` : "";
+  const status = `${msg()}<div class="card">${houseSelect()}<h2 style="margin-top:10px">ส่วนลดค่าส่วนกลาง (ปฏิบัติตามระเบียบ)</h2>
+    <div class="row" style="border:0"><div>สถานะ</div><div>${dBadge(d.state)}</div></div>
+    ${period ? `<div class="muted">${["PENDING", "RETURNED"].includes(d.state) ? "ช่วงที่ขอ" : "ช่วงที่มีผล"}: ${esc(period)}</div>` : ""}
+    ${d.note ? `<div class="alert ${["REJECTED", "REVOKED"].includes(d.state) ? "err" : "info"}" style="margin-top:8px">${["REJECTED", "REVOKED"].includes(d.state) ? "เหตุผล: " : ""}${esc(d.note)}</div>` : ""}
+    ${["APPROVED", "APPROVED_FUTURE"].includes(d.state) ? `<div class="muted" style="margin-top:6px">ระบบหักส่วนลดให้อัตโนมัติในหน้าแจ้งชำระ</div>` : ""}
+  </div>
+  <div class="card"><h2>เอกสารของฉัน</h2>
+    ${(d.docs ?? []).length ? d.docs.map((x) => `<div class="row"><div>${esc(x.label)}<div class="muted">${esc(x.name)} · ${thDateTime(x.at)}</div></div><button class="ghost doc" data-id="${x.id}" style="width:auto;margin:0;padding:6px 14px">เปิดดู</button></div>`).join("") : `<div class="muted">ยังไม่มีเอกสาร${d.state === "PENDING" ? " (เอกสารจะแสดงหลังนิติฯ ซิงก์ข้อมูล)" : ""}</div>`}
+  </div>
+  ${(d.history ?? []).length ? `<div class="card"><h2>ประวัติ</h2>${d.history.map((h) => `<div class="row"><div>${esc(h.text)}${h.note ? `<div class="muted">${esc(h.note)}</div>` : ""}</div><div class="muted" style="white-space:nowrap">${h.at ? thDate(h.at) : ""}</div></div>`).join("")}</div>` : ""}`;
+  if (!canApply) return status;
+  return `${status}<div class="card">
+    <h2>${d.state === "NONE" ? "ยื่นคำขอส่วนลด" : "ยื่นคำขอใหม่"}</h2>
     <p class="muted">ยื่นแบบคำขอ แล้วรอนิติฯ อนุมัติ — เมื่ออนุมัติแล้ว ส่วนลดจะแสดงและหักให้อัตโนมัติตอนแจ้งชำระ</p>
     <button class="ghost" id="btnForm">อ่าน / ดาวน์โหลดแบบคำขอ (PDF)</button>
     <label>ชื่อ–นามสกุลผู้ยื่น <span class="req">*</span></label><input id="dname" value="${esc(me.user?.name ?? "")}" maxlength="80" />
@@ -587,12 +643,28 @@ function viewDiscount() {
     <div id="mUpload" class="hidden">
       <p class="muted">ดาวน์โหลดแบบคำขอ พิมพ์ กรอก เซ็น แล้วถ่ายรูปหรือสแกนเป็น PDF อัปโหลดกลับมา</p>
       <label>ไฟล์แบบคำขอที่เซ็นแล้ว (รูป หรือ PDF ไม่เกิน 8 MB) <span class="req">*</span></label>
-      <input type="file" id="dfile" accept="image/*,application/pdf" />
+      ${filePick("dfile", "image/*,application/pdf", "เลือกไฟล์แบบคำขอ")}
       <img id="dprev" class="preview hidden" alt="แบบคำขอ" />
     </div>
     <div class="check" style="margin-top:12px"><input type="checkbox" id="dok" /><label for="dok" style="margin:0">ข้าพเจ้าอ่านแบบคำขอแล้ว รับรองว่าข้อมูลเป็นความจริง และยินยอมให้นิติฯ เก็บเอกสารนี้เพื่อพิจารณาส่วนลด</label></div>
     <button id="btnDisc">ยื่นคำขอส่วนลด</button>
   </div>`;
+}
+async function openDoc(id, btn) {
+  btn.disabled = true;
+  try {
+    const r = await api("doc", { doc_id: id });
+    const bytes = Uint8Array.from(atob(r.base64), (c) => c.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: r.mime }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = r.name;
+    a.target = "_blank";
+    a.click();
+  } catch (err) {
+    alert(err.message);
+  }
+  btn.disabled = false;
 }
 function setupSigPad(c) {
   const dpr = window.devicePixelRatio || 1;
@@ -665,6 +737,7 @@ async function signedPdf(sig, name, houseNo) {
 }
 function bindDiscount() {
   bindHouseSelect();
+  document.querySelectorAll("button.doc").forEach((b) => (b.onclick = () => openDoc(b.dataset.id, b)));
   const bf = document.getElementById("btnForm");
   if (!bf) return;
   bf.onclick = () => liff.openWindow({ url: FORM_URL(), external: true });
