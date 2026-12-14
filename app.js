@@ -127,7 +127,6 @@ function viewBalance() {
     <div class="muted" style="margin-top:8px">ยอดค้างชำระรวม</div>
     <div class="big" style="color:${Number(d?.outstanding) > 0 ? "var(--danger)" : "var(--teal)"}">${d ? baht(d.outstanding) : "-"} บาท</div>
     ${Number(d?.credit) > 0 ? `<div class="muted">เครดิตคงเหลือ ${baht(d.credit)} บาท (หักงวดถัดไปอัตโนมัติ)</div>` : ""}
-    <div class="muted">แผนชำระ: ${esc(PLAN_TH[d?.plan_code] ?? "-")}</div>
     <button onclick="location.hash='#pay'">แจ้งชำระเงิน</button>
   </div>
   <div class="card"><h2>รายการค้างชำระ</h2>
@@ -139,10 +138,22 @@ function viewBalance() {
 }
 
 let slip = null; // { base64, dataUrl, ocr, engine }
+// วันที่ปัจจุบันตามเวลาไทย (ใช้เปิด/ปิดตัวเลือกแผน 6 เดือน/รายปี — Apps Script ตรวจซ้ำอีกชั้น)
+const todayBkk = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+const payData = () => house().data?.pay ?? { monthly: [], blocks: [], compliance_pct: "0" };
+const openBlocks = (plan) => (payData().blocks ?? []).filter((b) => b.plan === plan && todayBkk() >= b.window_from && todayBkk() <= b.window_to);
+/** รายการที่เลือกได้ของแผนนั้น เรียงเก่า→ใหม่ */
+function payList(plan) {
+  const p = payData();
+  if (plan === "M1") return p.monthly ?? [];
+  const blk = openBlocks(plan)[0];
+  if (!blk) return [];
+  const byKey = Object.fromEntries((p.monthly ?? []).map((x) => [x.key, x]));
+  return [...blk.before.map((k) => byKey[k]).filter(Boolean), { ...blk, isBlock: true }];
+}
 function viewPay() {
-  const h = house();
-  const open = h.data?.open ?? [];
   const methods = me.methods ?? [];
+  const m6 = openBlocks("M6").length > 0, m12 = openBlocks("M12").length > 0;
   return `${msg()}
   <div class="card">${houseSelect()}
     <label>ชำระค่าอะไร</label>
@@ -154,13 +165,24 @@ function viewPay() {
       <label for="paydetail">ระบุว่าเป็นค่าอะไร <span class="req">*</span></label>
       <input id="paydetail" maxlength="100" placeholder="เช่น ค่าบัตรผ่าน, ค่าปรับ" />
     </div>
-    <label>ช่องทาง</label>
-    <select id="method">${methods.map((m) => `<option value="${esc(m.code)}">${esc(m.name_th)}</option>`).join("")}</select>
-    ${!methods.some((m) => !m.is_cash) && !(me.banks ?? []).length ? `<div class="muted" style="margin-top:6px">ขณะนี้แจ้งชำระผ่าน LINE ได้เฉพาะเงินสด — ช่องทางโอนเงินจะเปิดเมื่อนิติฯ ตั้งค่าบัญชีรับโอนเรียบร้อย</div>` : ""}
-    <div id="periodBox"><label>งวดที่ชำระ</label>
-    ${open.length ? open.map((o, i) => `<div class="check"><input type="checkbox" class="per" data-amt="${o.outstanding}" data-label="${esc(o.billing_no)}" ${i === 0 ? "checked" : ""} id="per${i}" /><label for="per${i}" style="margin:0">${esc(o.billing_no)} — ${baht(o.outstanding)} บาท</label></div>`).join("") : `<div class="muted">ไม่มียอดค้าง (ชำระล่วงหน้าได้ — ยอดเกินเก็บเป็นเครดิต)</div>`}
+    <div id="commonBox">
+      <label>แผนชำระ</label>
+      <div class="radios">
+        <label class="radio"><input type="radio" name="plan" value="M1" checked /> รายเดือน</label>
+        <label class="radio ${m6 ? "" : "off"}"><input type="radio" name="plan" value="M6" ${m6 ? "" : "disabled"} /> ราย 6 เดือน</label>
+        <label class="radio ${m12 ? "" : "off"}"><input type="radio" name="plan" value="M12" ${m12 ? "" : "disabled"} /> รายปี</label>
+      </div>
+      ${m6 || m12 ? "" : `<div class="muted">ราย 6 เดือน / รายปี เลือกได้ช่วง ${esc(me.village?.plan_window_text || "25 ธ.ค.–15 ม.ค. และ 25 มิ.ย.–15 ก.ค.")}</div>`}
+      <label>รายการที่ชำระ <span class="muted" style="font-weight:normal">(ต้องเลือกรายการเก่าก่อน)</span></label>
+      <div id="itemsBox"></div>
+      <div id="ontop"></div>
     </div>
+    <label>ช่องทาง</label>
+    <select id="method">${methods.map((m) => `<option value="${esc(m.code)}" ${m === (methods.find((x) => !x.is_cash) ?? methods[0]) ? "selected" : ""}>${esc(m.name_th)}</option>`).join("")}</select>
+    ${!methods.some((m) => !m.is_cash) && !(me.banks ?? []).length ? `<div class="muted" style="margin-top:6px">ขณะนี้แจ้งชำระผ่าน LINE ได้เฉพาะเงินสด — ช่องทางโอนเงินจะเปิดเมื่อนิติฯ ตั้งค่าบัญชีรับโอนเรียบร้อย</div>` : ""}
+    <label id="amountLabel">ยอดเงิน (บาท)</label><input id="amount" inputmode="decimal" />
     <div id="transfer">
+      <div id="qrBox" class="qrbox hidden"></div>
       <div id="banks" class="muted" style="margin-top:10px">${(me.banks ?? []).map((b) => `โอนเข้า: <b>${esc(b.bank_name)}</b> ${esc(b.account_no)} (${esc(b.account_name)})`).join("<br>")}</div>
       ${(me.banks ?? []).length > 1 ? `<label>บัญชีที่โอนเข้า</label><select id="bankacc">${me.banks.map((b) => `<option value="${b.id}">${esc(b.bank_name)} ${esc(b.account_no)}</option>`).join("")}</select>` : ""}
       <label>รูปสลิป</label>
@@ -168,23 +190,80 @@ function viewPay() {
       <div id="ocrState" class="muted"></div>
       <img id="prev" class="preview hidden" alt="สลิป" />
     </div>
-    <label>ยอดเงิน (บาท)</label><input id="amount" inputmode="decimal" />
     <div id="tfields">
       <label>วันที่โอน</label><input id="pdate" type="date" />
       <label>เวลาโอน</label><input id="ptime" type="time" />
       <label>ธนาคารผู้โอน</label><input id="pbank" />
       <label>เลขอ้างอิง</label><input id="pref" />
-      <p class="muted">ระบบอ่านค่าจากสลิปให้อัตโนมัติ กรุณาตรวจให้ถูกต้องก่อนส่ง (ค่าที่อ่านได้ไม่ใช่การยืนยันว่าเงินเข้าแล้ว)</p>
+      <p class="muted">ระบบอ่านค่าจากสลิปให้อัตโนมัติ กรุณาตรวจให้ถูกต้องก่อนส่ง (ค่าที่อ่านได้ไม่ใช่การยืนยันว่าเงินเข้าแล้ว) · ค่าส่วนกลาง: ถ้าสลิปมี QR และยอดในสลิปตรงกับยอดที่ต้องชำระ ระบบออกใบเสร็จให้อัตโนมัติในรอบซิงก์ถัดไป</p>
     </div>
     <button id="btnPay">ยืนยันแจ้งชำระ</button>
   </div>`;
 }
 const payCat = () => document.querySelector('input[name="paycat"]:checked')?.value || "COMMON";
-function sumPeriods() {
+const payPlan = () => document.querySelector('input[name="plan"]:checked')?.value || "M1";
+const selectedItems = () => [...document.querySelectorAll(".pitem:checked")].map((c) => payList(payPlan())[Number(c.dataset.i)]);
+
+// ───── QR พร้อมเพย์ (EMVCo / Thai QR) พร้อมยอดเงิน ─────
+function crc16(s) {
+  let crc = 0xffff;
+  for (let i = 0; i < s.length; i++) {
+    crc ^= s.charCodeAt(i) << 8;
+    for (let j = 0; j < 8; j++) crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+  }
+  return crc.toString(16).toUpperCase().padStart(4, "0");
+}
+const tlv = (id, v) => id + String(v.length).padStart(2, "0") + v;
+export function promptPayPayload(id, amount) {
+  const d = String(id).replace(/\D/g, "");
+  const target = d.length === 10 ? tlv("01", "0066" + d.slice(1)) : d.length === 13 ? tlv("02", d) : tlv("03", d);
+  const p = tlv("00", "01") + tlv("01", amount ? "12" : "11") + tlv("29", tlv("00", "A000000677010111") + target) + tlv("53", "764") +
+    (amount ? tlv("54", Number(amount).toFixed(2)) : "") + tlv("58", "TH") + "6304";
+  return p + crc16(p);
+}
+function renderQr(total) {
+  const box = document.getElementById("qrBox");
+  const pp = me.village?.promptpay_id;
+  const m = me.methods.find((x) => x.code === document.getElementById("method").value);
+  const show = payCat() === "COMMON" && !m?.is_cash && Number(total) > 0;
+  box.classList.toggle("hidden", !show);
+  if (!show) return;
+  if (pp && window.QRCodeLib) {
+    box.innerHTML = `<div class="qrtitle">สแกนจ่ายด้วยแอปธนาคาร (พร้อมเพย์)</div><canvas id="qrc"></canvas><div class="qramt">${baht(total)} บาท</div><div class="muted">ยอดถูกใส่ใน QR แล้ว — จ่ายแล้วแนบสลิปด้านล่าง</div>`;
+    window.QRCodeLib.toCanvas(document.getElementById("qrc"), promptPayPayload(pp, total), { width: 240, margin: 1 });
+  } else {
+    box.innerHTML = `<div class="qrtitle">ยอดที่ต้องโอน</div><div class="qramt">${baht(total)} บาท</div>${(me.banks ?? []).map((b) => `<div>${esc(b.bank_name)} <b>${esc(b.account_no)}</b><br><span class="muted">${esc(b.account_name)}</span></div>`).join("")}`;
+  }
+}
+
+function renderItems() {
+  const list = payList(payPlan());
+  const box = document.getElementById("itemsBox");
+  if (!list.length) {
+    box.innerHTML = `<div class="muted">ไม่มีรายการที่ต้องชำระ</div>`;
+  } else {
+    box.innerHTML = list.map((it, i) => `<label class="pick" for="pi${i}"><input type="checkbox" class="pitem round" id="pi${i}" data-i="${i}" ${i === 0 ? "checked" : i > 1 ? "disabled" : ""} />
+      <span class="ptext">${esc(it.label)}${it.isBlock ? `<span class="muted"> · ลด ${Number(it.discount_pct)}%</span>` : ""}${it.compliance ? ` <span class="tag">ส่วนลดระเบียบ</span>` : ""}</span><b>${baht(it.amount)}</b></label>`).join("") +
+      (list.length > 1 ? `<button class="ghost" id="btnAll" style="margin-top:6px">เลือกทั้งหมด</button>` : "");
+    const boxes = [...box.querySelectorAll(".pitem")];
+    boxes.forEach((c, i) => (c.onchange = () => {
+      // ต้องเลือกต่อเนื่องจากรายการแรก: เลือกได้เมื่อรายการก่อนหน้าถูกเลือก · เอาออกแล้วรายการหลังจากนั้นออกด้วย
+      if (!c.checked) boxes.slice(i + 1).forEach((x) => (x.checked = false));
+      boxes.forEach((x, j) => (x.disabled = j > 0 && !boxes[j - 1].checked));
+      updateTotal();
+    }));
+    const all = document.getElementById("btnAll");
+    if (all) all.onclick = () => { boxes.forEach((x) => { x.checked = true; x.disabled = false; }); updateTotal(); };
+  }
+  const comp = list.some((x) => x.compliance);
+  document.getElementById("ontop").innerHTML = comp ? `<div class="alert ok" style="margin-top:8px">ได้รับส่วนลดทำตามระเบียบเพิ่ม ${Number(payData().compliance_pct)}% (อนุมัติแล้ว)</div>` : "";
+  updateTotal();
+}
+function updateTotal() {
   if (payCat() !== "COMMON") return;
-  const ch = [...document.querySelectorAll(".per:checked")];
-  const total = ch.reduce((a, c) => a + Number(c.dataset.amt), 0);
-  if (ch.length) document.getElementById("amount").value = total.toFixed(2);
+  const total = selectedItems().reduce((a, x) => a + Math.round(Number(x.amount) * 100), 0) / 100;
+  document.getElementById("amount").value = total ? total.toFixed(2) : "";
+  renderQr(total);
 }
 function bindPay() {
   bindHouseSelect();
@@ -193,21 +272,27 @@ function bindPay() {
     const m = me.methods.find((x) => x.code === method.value);
     document.getElementById("transfer").classList.toggle("hidden", !!m?.is_cash);
     document.getElementById("tfields").classList.toggle("hidden", !!m?.is_cash);
+    updateTotal();
   };
   method.onchange = syncMethod;
-  syncMethod();
-  document.querySelectorAll(".per").forEach((c) => (c.onchange = sumPeriods));
   const syncCat = () => {
     const other = payCat() === "OTHER";
     document.getElementById("otherBox").classList.toggle("hidden", !other);
-    document.getElementById("periodBox").classList.toggle("hidden", other);
+    document.getElementById("commonBox").classList.toggle("hidden", other);
+    const amt = document.getElementById("amount");
+    amt.readOnly = !other; // ค่าส่วนกลาง: ยอดคำนวณจากระบบ แก้เองไม่ได้
+    amt.classList.toggle("locked", !other);
+    document.getElementById("amountLabel").textContent = other ? "ยอดเงิน (บาท)" : "ยอดที่ต้องชำระ (บาท)";
     if (other) {
-      document.getElementById("amount").value = "";
+      amt.value = "";
+      document.getElementById("qrBox").classList.add("hidden");
       document.getElementById("paydetail").focus();
-    } else sumPeriods();
+    } else renderItems();
   };
   document.querySelectorAll('input[name="paycat"]').forEach((r) => (r.onchange = syncCat));
-  sumPeriods();
+  document.querySelectorAll('input[name="plan"]').forEach((r) => (r.onchange = renderItems));
+  syncCat();
+  syncMethod();
   document.getElementById("slip").onchange = (e) => e.target.files[0] && readSlip(e.target.files[0]);
   document.getElementById("btnPay").onclick = submitPay;
 }
@@ -253,7 +338,10 @@ async function readSlip(file) {
     const v = mergeSlip(ocr, qr);
     slip.ocr = { ...v, qr: !!qr };
     slip.engine = `${ocr ? "tesseract.js" : ""}${qr ? "+qr" : ""}`;
-    if (v.amount) document.getElementById("amount").value = v.amount;
+    const amt = document.getElementById("amount");
+    if (v.amount && !amt.readOnly) amt.value = v.amount;
+    else if (v.amount && amt.value && Math.abs(Number(v.amount) - Number(amt.value)) > 0.004)
+      setTimeout(() => (document.getElementById("ocrState").textContent = `ยอดในสลิป ${baht(v.amount)} บาท ไม่ตรงกับยอดที่ต้องชำระ ${baht(amt.value)} บาท — กรุณาตรวจสอบ`), 0);
     if (v.paid_date) document.getElementById("pdate").value = v.paid_date;
     if (v.paid_time) document.getElementById("ptime").value = v.paid_time;
     if (v.bank_name) document.getElementById("pbank").value = v.bank_name;
@@ -272,8 +360,11 @@ async function submitPay(e) {
     document.getElementById("paydetail").focus();
     return alert("กรุณาระบุว่าชำระค่าอะไร");
   }
-  const periods = cat === "COMMON" ? [...document.querySelectorAll(".per:checked")].map((c) => c.dataset.label).join(", ") : "";
+  const items = cat === "COMMON" ? selectedItems() : [];
+  if (cat === "COMMON" && !items.length) return alert("กรุณาเลือกรายการที่จะชำระ");
+  const periods = items.map((x) => x.label).join(", ");
   const body = { house_id: houseId, pay_category: cat, pay_detail: cat === "OTHER" ? detail : "", method_code: m.code, amount: document.getElementById("amount").value, period_note: periods };
+  if (cat === "COMMON") Object.assign(body, { pay_plan: payPlan(), pay_items: items.map((x) => x.key) });
   if (!m.is_cash) {
     if (!slip) return alert("กรุณาแนบรูปสลิป");
     Object.assign(body, {
@@ -287,7 +378,7 @@ async function submitPay(e) {
       ocr_raw: slip.ocr,
     });
   }
-  if (!confirm(`ยืนยันแจ้งชำระ${cat === "OTHER" ? ` ค่า${detail.replace(/^ค่า/, "")}` : "ค่าส่วนกลาง"} ${baht(body.amount)} บาท ?`)) return;
+  if (!confirm(`ยืนยันแจ้งชำระ${cat === "OTHER" ? ` ค่า${detail.replace(/^ค่า/, "")}` : `ค่าส่วนกลาง (${PLAN_TH[payPlan()]})\n${periods}\n`} ${baht(body.amount)} บาท ?`)) return;
   e.target.disabled = true;
   try {
     const r = await api("submit", body);
@@ -351,10 +442,14 @@ function viewProfile() {
     ${me.houses.map((x) => `<div class="row"><div>บ้าน ${esc(x.house_no)}${x.is_primary ? ` <span class="badge b-ok">ผู้ติดต่อหลัก</span>` : ""}${x.provisional ? ` <span class="badge b-warn">รอยืนยัน</span>` : ""}</div></div>`).join("")}
     <button class="ghost" onclick="location.hash='#link'">ผูกบ้านเพิ่ม</button>
   </div>
+  <div class="card"><h2>ส่วนลดค่าส่วนกลาง (ปฏิบัติตามระเบียบ)</h2>
+    <p class="muted">${house()?.data?.compliance ? "บ้านนี้ได้รับส่วนลดแล้ว" : "ยื่นแบบคำขอพร้อมเซ็นผ่าน LINE ได้เลย"}</p>
+    <button class="ghost" onclick="location.hash='#discount'">${house()?.data?.compliance ? "ดูรายละเอียด" : "ยื่นคำขอส่วนลด"}</button>
+  </div>
   <div class="card">${houseSelect()}
     <h2 style="margin-top:10px">ส่งคำขอถึงนิติฯ</h2>
     <label>เรื่อง</label>
-    <select id="kind">${["CONTACT", "PLAN", "DISCOUNT", "OWNER", "AREA", "OTHER"].map((k) => `<option value="${k}">${KIND_TH[k]}</option>`).join("")}</select>
+    <select id="kind">${["CONTACT", "OWNER", "AREA", "OTHER"].map((k) => `<option value="${k}">${KIND_TH[k]}</option>`).join("")}</select>
     <p class="muted" id="kindHint"></p>
     <label>รายละเอียด</label><textarea id="detail" rows="3"></textarea>
     <label>รูปภาพประกอบ (ไม่บังคับ)</label>
@@ -372,8 +467,6 @@ function viewProfile() {
   </div>`;
 }
 const HINT = {
-  PLAN: "เปลี่ยนแผนได้เฉพาะเดือน มิ.ย. และ ธ.ค. มีผล 1 ก.ค. / 1 ม.ค. — ระบุแผนที่ต้องการ (รายเดือน / 6 เดือน / รายปี)",
-  DISCOUNT: "ส่วนลดตามระเบียบต้องผ่านการอนุมัติก่อน ส่วนลดชำระ 6 เดือน/รายปีได้อัตโนมัติจากแผน",
   CONTACT: "ระบุเบอร์โทรหรืออีเมลใหม่ นิติฯ จะแก้ไขให้",
   OWNER: "แนบเอกสารกับนิติฯ โดยตรง — เมื่อเปลี่ยนเจ้าของ การผูก LINE เดิมจะถูกยกเลิก",
   AREA: "ระบุพื้นที่ตามโฉนด นิติฯ จะตรวจสอบและขออนุมัติ",
@@ -382,6 +475,11 @@ const HINT = {
 function bindProfile() {
   bindHouseSelect();
   const k = document.getElementById("kind");
+  if (window.__preKind === "DISCOUNT") {
+    window.__preKind = null;
+    location.hash = "#discount";
+    return;
+  }
   if (window.__preKind) {
     k.value = window.__preKind;
     window.__preKind = null;
@@ -440,6 +538,173 @@ function bindProfile() {
   };
 }
 
+
+// ───────────── คำขอส่วนลดทำตามระเบียบ (เซ็นบนจอ หรือพิมพ์เซ็นแล้วอัปโหลด) ─────────────
+const FORM_URL = () => new URL("discount-form.pdf", location.href).href;
+const pendingDiscount = () =>
+  (me.requests ?? []).find((r) => r.kind === "DISCOUNT" && r.house_no === house()?.house_no && ["NEW", "RECEIVED", "IN_APPROVAL"].includes(r.status));
+let sigDirty = false;
+let discFile = null; // { base64, mime }
+function viewDiscount() {
+  const h = house();
+  const comp = h?.data?.compliance;
+  const pend = pendingDiscount();
+  const head = `${msg()}<div class="card">${houseSelect()}<h2 style="margin-top:10px">ขอส่วนลดค่าส่วนกลาง (ปฏิบัติตามระเบียบ)</h2>`;
+  if (comp)
+    return `${head}<div class="alert ok">บ้านนี้ได้รับส่วนลดทำตามระเบียบแล้ว ตั้งแต่ ${thDate(comp.from)}${comp.to ? ` ถึง ${thDate(comp.to)}` : ""} — ระบบหักให้อัตโนมัติในหน้าแจ้งชำระ</div></div>`;
+  if (pend)
+    return `${head}<div class="alert info">มีคำขอรอพิจารณาอยู่ (ยื่นเมื่อ ${thDateTime(pend.created_at)}) · สถานะ ${badge(pend.status)}<br>นิติฯ จะแจ้งผลทาง LINE</div></div>`;
+  return `${head}
+    <p class="muted">ยื่นแบบคำขอ แล้วรอนิติฯ อนุมัติ — เมื่ออนุมัติแล้ว ส่วนลดจะแสดงและหักให้อัตโนมัติตอนแจ้งชำระ</p>
+    <button class="ghost" id="btnForm">อ่าน / ดาวน์โหลดแบบคำขอ (PDF)</button>
+    <label>ชื่อ–นามสกุลผู้ยื่น <span class="req">*</span></label><input id="dname" value="${esc(me.user?.name ?? "")}" maxlength="80" />
+    <label>เบอร์โทรศัพท์ <span class="req">*</span></label><input id="dphone" inputmode="tel" maxlength="20" />
+    <label>วิธียื่นแบบคำขอ</label>
+    <div class="radios">
+      <label class="radio"><input type="radio" name="dmode" value="SIGNED" checked /> เซ็นบนหน้าจอ</label>
+      <label class="radio"><input type="radio" name="dmode" value="UPLOAD" /> พิมพ์เซ็นแล้วอัปโหลด</label>
+    </div>
+    <div id="mSigned">
+      <label>ลายเซ็น (เซ็นในกรอบด้วยนิ้ว)</label>
+      <canvas id="sig" class="sigpad"></canvas>
+      <button class="ghost" id="btnSigClear" style="margin-top:6px">ล้างลายเซ็น</button>
+    </div>
+    <div id="mUpload" class="hidden">
+      <p class="muted">ดาวน์โหลดแบบคำขอ พิมพ์ กรอก เซ็น แล้วถ่ายรูปหรือสแกนเป็น PDF อัปโหลดกลับมา</p>
+      <label>ไฟล์แบบคำขอที่เซ็นแล้ว (รูป หรือ PDF ไม่เกิน 8 MB) <span class="req">*</span></label>
+      <input type="file" id="dfile" accept="image/*,application/pdf" />
+      <img id="dprev" class="preview hidden" alt="แบบคำขอ" />
+    </div>
+    <div class="check" style="margin-top:12px"><input type="checkbox" id="dok" /><label for="dok" style="margin:0">ข้าพเจ้าอ่านแบบคำขอแล้ว รับรองว่าข้อมูลเป็นความจริง และยินยอมให้นิติฯ เก็บเอกสารนี้เพื่อพิจารณาส่วนลด</label></div>
+    <button id="btnDisc">ยื่นคำขอส่วนลด</button>
+  </div>`;
+}
+function setupSigPad(c) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth, h = c.clientHeight;
+  c.width = Math.round(w * dpr);
+  c.height = Math.round(h * dpr);
+  const ctx = c.getContext("2d");
+  ctx.scale(dpr, dpr);
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#0b2a6f";
+  let drawing = false, last = null;
+  const pt = (e) => { const r = c.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  c.onpointerdown = (e) => { drawing = true; last = pt(e); c.setPointerCapture(e.pointerId); e.preventDefault(); };
+  c.onpointermove = (e) => {
+    if (!drawing) return;
+    const p = pt(e);
+    ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+    if (Math.abs(p.x - last.x) + Math.abs(p.y - last.y) > 0) sigDirty = true;
+    last = p; e.preventDefault();
+  };
+  c.onpointerup = c.onpointercancel = () => { drawing = false; };
+  return () => { ctx.clearRect(0, 0, w, h); sigDirty = false; };
+}
+/** ภาพประทับ: ลายเซ็น (ตัดขอบ) + ชื่อ บ้านเลขที่ วันเวลา — วาดด้วย canvas เพื่อให้ตัวอักษรไทยถูกต้อง */
+function stampImage(sig, name, houseNo) {
+  const src = sig.getContext("2d").getImageData(0, 0, sig.width, sig.height);
+  let x0 = sig.width, y0 = sig.height, x1 = 0, y1 = 0;
+  for (let y = 0; y < sig.height; y++) for (let x = 0; x < sig.width; x++) if (src.data[(y * sig.width + x) * 4 + 3] > 0) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const out = document.createElement("canvas");
+  out.width = 900; out.height = 400;
+  const o = out.getContext("2d");
+  const sw = Math.max(1, x1 - x0), sh = Math.max(1, y1 - y0);
+  const k = Math.min(840 / sw, 230 / sh);
+  o.drawImage(sig, x0, y0, sw, sh, (900 - sw * k) / 2, 10 + (230 - sh * k) / 2, sw * k, sh * k);
+  o.fillStyle = "#111"; o.textAlign = "center";
+  o.font = "600 44px Sarabun, sans-serif"; o.fillText(`(${name})`, 450, 290);
+  const d = new Date();
+  o.font = "34px Sarabun, sans-serif";
+  o.fillText(`บ้านเลขที่ ${houseNo} · ${thDate(d.toISOString())} ${d.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })} น.`, 450, 340);
+  o.fillStyle = "#666"; o.font = "26px Sarabun, sans-serif"; o.fillText("ลงนามอิเล็กทรอนิกส์ผ่าน LINE", 450, 382);
+  return out.toDataURL("image/png");
+}
+async function signedPdf(sig, name, houseNo) {
+  if (!window.PDFLib)
+    await new Promise((ok, bad) => {
+      const sc = document.createElement("script");
+      sc.src = "pdf-lib.min.js";
+      sc.onload = ok;
+      sc.onerror = () => bad(new Error("โหลดตัวสร้าง PDF ไม่สำเร็จ กรุณาลองใหม่"));
+      document.head.appendChild(sc);
+    });
+  const res = await fetch(FORM_URL(), { cache: "no-cache" });
+  if (!res.ok) throw new Error("โหลดแบบคำขอไม่สำเร็จ");
+  const doc = await window.PDFLib.PDFDocument.load(await res.arrayBuffer());
+  const pages = doc.getPages();
+  const pos = me.village?.discount_sig ?? { page: 0, x: 330, y: 90, w: 180 };
+  const idx = pos.page > 0 ? Math.min(pos.page, pages.length) - 1 : Math.max(0, pages.length - 1 + pos.page);
+  const png = await doc.embedPng(stampImage(sig, name, houseNo));
+  const hgt = (pos.w * png.height) / png.width;
+  pages[idx].drawImage(png, { x: pos.x, y: pos.y, width: pos.w, height: hgt });
+  doc.setSubject(`คำขอส่วนลดทำตามระเบียบ บ้าน ${houseNo}`);
+  doc.setKeywords([`house:${houseNo}`, `signed:${new Date().toISOString()}`, "LINE e-sign"]);
+  doc.setModificationDate(new Date());
+  const bytes = await doc.save();
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+function bindDiscount() {
+  bindHouseSelect();
+  const bf = document.getElementById("btnForm");
+  if (!bf) return;
+  bf.onclick = () => liff.openWindow({ url: FORM_URL(), external: true });
+  sigDirty = false;
+  discFile = null;
+  const clear = setupSigPad(document.getElementById("sig"));
+  document.getElementById("btnSigClear").onclick = clear;
+  const mode = () => document.querySelector("input[name=dmode]:checked").value;
+  document.querySelectorAll("input[name=dmode]").forEach((r) => (r.onchange = () => {
+    document.getElementById("mSigned").classList.toggle("hidden", mode() !== "SIGNED");
+    document.getElementById("mUpload").classList.toggle("hidden", mode() !== "UPLOAD");
+  }));
+  document.getElementById("dfile").onchange = async (ev) => {
+    const f = ev.target.files[0];
+    const prev = document.getElementById("dprev");
+    discFile = null;
+    prev.classList.add("hidden");
+    if (!f) return;
+    if (f.type === "application/pdf") {
+      if (f.size > 8 * 1024 * 1024) return alert("ไฟล์ใหญ่เกิน 8 MB");
+      const buf = new Uint8Array(await f.arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+      discFile = { base64: btoa(bin), mime: "application/pdf" };
+    } else {
+      const { dataUrl } = await resizeImage(f);
+      discFile = { base64: dataUrl.split(",")[1], mime: "image/jpeg" };
+      prev.src = dataUrl;
+      prev.classList.remove("hidden");
+    }
+  };
+  document.getElementById("btnDisc").onclick = async (e) => {
+    const name = document.getElementById("dname").value.trim();
+    const phone = document.getElementById("dphone").value.trim();
+    if (name.length < 3) return alert("กรอกชื่อ–นามสกุล");
+    if (!/^[0-9+\-\s()]{9,20}$/.test(phone)) return alert("กรอกเบอร์โทรศัพท์");
+    if (!document.getElementById("dok").checked) return alert("กรุณายืนยันข้อความรับรอง");
+    const m = mode();
+    if (m === "SIGNED" && !sigDirty) return alert("กรุณาเซ็นชื่อในกรอบ");
+    if (m === "UPLOAD" && !discFile) return alert("แนบไฟล์แบบคำขอที่เซ็นแล้ว");
+    e.target.disabled = true;
+    e.target.textContent = "กำลังส่ง…";
+    try {
+      const file_base64 = m === "SIGNED" ? await signedPdf(document.getElementById("sig"), name, house().house_no) : discFile.base64;
+      await api("request", { house_id: houseId, kind: "DISCOUNT", detail: `ชื่อ ${name} · โทร ${phone}`, sign_mode: m, file_base64 });
+      setFlash("ok", "ยื่นคำขอส่วนลดแล้ว นิติฯ จะแจ้งผลทาง LINE");
+      await load();
+      location.hash = "#notices";
+    } catch (err) {
+      setFlash("err", err.message);
+      render();
+    }
+  };
+}
+
 // ───────────── router ─────────────
 const VIEWS = {
   balance: [viewBalance, bindHouseSelect],
@@ -447,6 +712,7 @@ const VIEWS = {
   receipts: [viewReceipts, bindReceipts],
   notices: [viewNotices, () => {}],
   profile: [viewProfile, bindProfile],
+  discount: [viewDiscount, bindDiscount],
 };
 function render() {
   const nav = document.getElementById("nav");
@@ -479,10 +745,10 @@ window.addEventListener("hashchange", () => me && render());
     }
     if (!liff.isLoggedIn()) return liff.login({ redirectUri: location.href });
     idToken = liff.getIDToken();
-    // Rich menu เปิดด้วย https://liff.line.me/<LIFF_ID>?v=pay|balance|receipts|notices|profile|plan|contact
+    // Rich menu เปิดด้วย https://liff.line.me/<LIFF_ID>?v=pay|balance|receipts|notices|profile|plan|contact|discount
     const v = new URLSearchParams(location.search).get("v");
-    if (v && !location.hash) location.hash = "#" + (v === "plan" || v === "contact" ? "profile" : v);
-    if (v === "plan") window.__preKind = "PLAN";
+    // ปุ่ม "แผนชำระ" ใน Rich menu → หน้าแจ้งชำระ (เลือกแผนตอนจ่าย)
+    if (v && !location.hash) location.hash = "#" + (v === "plan" ? "pay" : v === "contact" ? "profile" : v);
     if (v === "contact") window.__scrollContact = true;
     await load();
     render();
