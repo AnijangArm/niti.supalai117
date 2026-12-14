@@ -461,9 +461,23 @@ function viewProfile() {
     ${me.village?.phone ? `<a href="tel:${esc(String(me.village.phone).replace(/[^0-9+]/g, ""))}"><button class="ghost">โทร ${esc(me.village.phone)}</button></a>` : ""}
     ${me.village?.contact_url ? `<button id="btnContact">${esc(me.village.contact_label || "ติดต่อนิติฯ")}</button>` : ""}
   </div>
+  ${contactsCard()}
   <div class="card"><h2>ยกเลิกการผูกบ้าน ${esc(h?.house_no)}</h2>
     <p class="muted">LINE นี้จะไม่เห็นข้อมูลและไม่ได้รับแจ้งเตือนของบ้านนี้อีก</p>
     <button class="danger" id="btnUnlink">ยกเลิกการผูก</button>
+  </div>`;
+}
+// สมุดผู้ติดต่อ (รปภ. คนสวน ช่าง ฯลฯ) — นิติฯ เลือกว่ารายการใดแสดงให้ลูกบ้าน
+const tel = (p) => String(p || "").split(/[,/]/)[0].replace(/[^0-9+]/g, "");
+function contactsCard() {
+  const list = me.village?.contacts ?? [];
+  if (!list.length) return "";
+  const groups = {};
+  list.forEach((c) => (groups[c.category] ??= []).push(c));
+  return `<div class="card" id="contacts"><h2>เบอร์ติดต่อในหมู่บ้าน</h2>
+    ${Object.entries(groups).map(([cat, cs]) => `<div class="cgrp">${esc(cat)}</div>${cs.map((c) => `<div class="row"><div><b>${esc(c.name)}</b>${c.company ? ` <span class="muted">${esc(c.company)}</span>` : ""}
+      <div class="muted">${[c.phone, c.phone2].filter(Boolean).map(esc).join(" · ")}${c.line_id ? ` · LINE ${esc(c.line_id)}` : ""}${c.hours ? `<br>${esc(c.hours)}` : ""}${c.note ? `<br>${esc(c.note)}` : ""}</div></div>
+      ${c.phone || c.phone2 ? `<a class="callbtn" href="tel:${esc(tel(c.phone || c.phone2))}">โทร</a>` : ""}</div>`).join("")}`).join("")}
   </div>`;
 }
 const HINT = {
@@ -508,8 +522,9 @@ function bindProfile() {
     else location.href = url;
   };
   if (window.__scrollContact) {
+    const target = window.__scrollContact === "contacts" ? "contacts" : "contact";
     window.__scrollContact = false;
-    setTimeout(() => document.getElementById("contact")?.scrollIntoView({ behavior: "smooth" }), 50);
+    setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: "smooth" }), 50);
   }
   document.getElementById("btnReq").onclick = async (e) => {
     e.target.disabled = true;
@@ -745,11 +760,12 @@ window.addEventListener("hashchange", () => me && render());
     }
     if (!liff.isLoggedIn()) return liff.login({ redirectUri: location.href });
     idToken = liff.getIDToken();
-    // Rich menu เปิดด้วย https://liff.line.me/<LIFF_ID>?v=pay|balance|receipts|notices|profile|plan|contact|discount
+    // Rich menu เปิดด้วย https://liff.line.me/<LIFF_ID>?v=pay|balance|receipts|notices|profile|plan|contact|contacts|discount
     const v = new URLSearchParams(location.search).get("v");
     // ปุ่ม "แผนชำระ" ใน Rich menu → หน้าแจ้งชำระ (เลือกแผนตอนจ่าย)
-    if (v && !location.hash) location.hash = "#" + (v === "plan" ? "pay" : v === "contact" ? "profile" : v);
+    if (v && !location.hash) location.hash = "#" + (v === "plan" ? "pay" : v === "contact" || v === "contacts" ? "profile" : v);
     if (v === "contact") window.__scrollContact = true;
+    if (v === "contacts") window.__scrollContact = "contacts";
     await load();
     render();
   } catch (err) {
