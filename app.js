@@ -858,6 +858,7 @@ const DSTATE = {
   EXPIRED: ["สิทธิ์หมดอายุ", "b-bad"],
   NONE: ["ยังไม่ได้ยื่นคำขอ", ""],
 };
+const DOCST = { APPROVED: "b-ok", APPROVED_FUTURE: "b-ok", PENDING: "b-warn", REJECTED: "b-bad", REVOKED: "b-bad", EXPIRED: "", CANCELLED: "" };
 const discOf = () => {
   const d = house()?.data?.discount ?? null;
   // คำขอที่เพิ่งยื่นแต่นิติฯ ยังไม่ซิงก์ → ถือว่ารอพิจารณา
@@ -877,7 +878,7 @@ function viewDiscount() {
     ${["APPROVED", "APPROVED_FUTURE"].includes(d.state) ? `<div class="muted" style="margin-top:6px">ระบบหักส่วนลดให้อัตโนมัติในหน้าแจ้งชำระ</div>` : ""}
   </div>
   <div class="card"><h2>เอกสารของฉัน</h2>
-    ${(d.docs ?? []).length ? d.docs.map((x) => `<div class="row"><div>${esc(x.label)}<div class="muted">${esc(x.name)} · ${thDateTime(x.at)}</div></div><button class="ghost doc" data-id="${x.id}" style="width:auto;margin:0;padding:6px 14px">เปิดดู</button></div>`).join("") : `<div class="muted">ยังไม่มีเอกสาร${d.state === "PENDING" ? " (เอกสารจะแสดงหลังนิติฯ ซิงก์ข้อมูล)" : ""}</div>`}
+    ${(d.docs ?? []).length ? d.docs.map((x) => `<div class="row"><div style="min-width:0">${esc(x.label)}${x.status ? ` <span class="badge ${DOCST[x.status] ?? ""}">${esc(x.status_label ?? x.status)}</span>` : ""}${x.status_note ? `<div class="muted">${["REJECTED", "REVOKED", "CANCELLED"].includes(x.status) ? "เหตุผล: " : ""}${esc(x.status_note)}</div>` : ""}<div class="muted">ยื่นเมื่อ ${thDateTime(x.at)}</div></div><button class="ghost doc" data-id="${x.id}" style="width:auto;margin:0;padding:6px 14px;white-space:nowrap;flex:0 0 auto;align-self:center">เปิดดู</button></div>`).join("") : `<div class="muted">ยังไม่มีเอกสาร${d.state === "PENDING" ? " (เอกสารจะแสดงหลังนิติฯ ซิงก์ข้อมูล)" : ""}</div>`}
   </div>
   ${(d.history ?? []).length ? `<div class="card"><h2>ประวัติ</h2>${d.history.map((h) => `<div class="row"><div>${esc(h.text)}${h.note ? `<div class="muted">${esc(h.note)}</div>` : ""}</div><div class="muted" style="white-space:nowrap">${h.at ? thDate(h.at) : ""}</div></div>`).join("")}</div>` : ""}`;
   if (!canApply) return status;
