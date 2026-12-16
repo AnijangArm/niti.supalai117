@@ -17,7 +17,7 @@ const thDate = (iso) => {
 };
 const thDateTime = (iso) => (iso ? `${thDate(iso)} ${new Date(iso).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}` : "-");
 const STATUS = {
-  NEW: ["รอนิติฯ รับเรื่อง (sync ทุก 1 ชม.)", ""],
+  NEW: ["รอนิติฯ รับเรื่อง", ""],
   WAIT_CASH: ["รอนิติฯ ยืนยันรับเงินสด", "b-warn"],
   WAIT_REVIEW: ["รอนิติฯ ตรวจสอบ", "b-warn"],
   ACCEPTED: ["รับเงินแล้ว ออกใบเสร็จ", "b-ok"],
@@ -45,6 +45,12 @@ document.addEventListener("change", (e) => {
     sp.classList.toggle("has", !!t.files?.length);
   }
 });
+// ความถี่ที่นิติฯ ซิงก์ข้อมูล (ตั้งในโปรแกรม) เช่น "อัปเดตทุก 5 นาที เมื่อนิติฯ เปิดระบบ"
+const syncText = () => {
+  const m = Number(me?.village?.sync_minutes || 0);
+  if (!m) return "อัปเดตเมื่อนิติฯ ซิงก์ข้อมูล";
+  return `อัปเดตทุก ${m % 60 === 0 ? `${m / 60} ชม.` : `${m} นาที`} เมื่อนิติฯ เปิดระบบ`;
+};
 const badge = (s) => `<span class="badge ${STATUS[s]?.[1] ?? ""}">${esc(STATUS[s]?.[0] ?? s)}</span>`;
 
 async function api(action, payload = {}) {
@@ -76,7 +82,7 @@ async function api(action, payload = {}) {
 async function load() {
   me = await api("me");
   document.getElementById("village").textContent = me.village?.name || "นิติบุคคลหมู่บ้าน";
-  document.getElementById("asof").textContent = me.as_of ? `ข้อมูล ณ ${thDateTime(me.as_of)} (อัปเดตทุก 1 ชม. เมื่อนิติฯ เปิดระบบ)` : "ยังไม่มีข้อมูลจากนิติฯ";
+  document.getElementById("asof").textContent = me.as_of ? `ข้อมูล ณ ${thDateTime(me.as_of)} (${syncText()})` : "ยังไม่มีข้อมูลจากนิติฯ";
   if (!houseId || !me.houses.some((h) => h.house_id === houseId)) houseId = me.houses[0]?.house_id ?? null;
 }
 
@@ -117,7 +123,7 @@ function bindStaffCard() {
     e.target.disabled = true;
     try {
       await api("staffLink", { code: document.getElementById("staffCode").value });
-      setFlash("ok", "ส่งคำขอผูก LINE เจ้าหน้าที่แล้ว — ใช้งานได้หลังนิติฯ ซิงก์ข้อมูล (ไม่เกิน 1 ชม.)");
+      setFlash("ok", "ส่งคำขอผูก LINE เจ้าหน้าที่แล้ว — ใช้งานได้หลังนิติฯ ซิงก์ข้อมูลรอบถัดไป");
       await load();
       render();
     } catch (err) {
@@ -1293,6 +1299,17 @@ const VIEWS = {
   discount: [viewDiscount, bindDiscount],
   directory: [viewDirectory, bindDirectory],
 };
+// เมนูการเงิน (ยอดคงค้าง/แจ้งชำระ/ใบเสร็จ) เริ่มใช้งานตามวันที่นิติฯ ตั้ง — ก่อนหน้านั้นแสดงประกาศแทน
+const financeLocked = () => !!me?.village?.finance_start && todayBkk() < me.village.finance_start;
+function viewFinanceSoon() {
+  const d = me.village.finance_start;
+  return `${msg()}${hero("notices", `เมนู <b>ยอดคงค้าง · แจ้งชำระ · ใบเสร็จ</b><br>เริ่มใช้งาน <b>${esc(thDate(d))}</b> ค่ะ`)}
+  <div class="card"><h2>ตอนนี้ใช้งานได้แล้ว</h2>
+    <p class="muted">ระหว่างนี้ชำระค่าส่วนกลางตามช่องทางเดิมของนิติฯ ได้ตามปกติ</p>
+    <button onclick="location.hash='#profile'">โปรไฟล์ของฉัน</button>
+    <button class="ghost" onclick="location.hash='#discount'">ขอสิทธิ์ส่วนลดตามระเบียบ</button>
+  </div>`;
+}
 function render() {
   const nav = document.getElementById("nav");
   const v = (location.hash || "#balance").slice(1);
@@ -1306,7 +1323,7 @@ function render() {
     bindLink();
   } else {
     nav.classList.remove("hidden");
-    const [view, bind] = VIEWS[v] ?? VIEWS.balance;
+    const [view, bind] = financeLocked() && ["balance", "pay", "receipts"].includes(VIEWS[v] ? v : "balance") ? [viewFinanceSoon, () => {}] : VIEWS[v] ?? VIEWS.balance;
     $app.innerHTML = view();
     bind();
     nav.querySelectorAll("a").forEach((a) => a.classList.toggle("on", a.dataset.v === v));
