@@ -881,25 +881,50 @@ function viewDiscount() {
   </div>
   ${(d.history ?? []).length ? `<div class="card"><h2>ประวัติ</h2>${d.history.map((h) => `<div class="row"><div>${esc(h.text)}${h.note ? `<div class="muted">${esc(h.note)}</div>` : ""}</div><div class="muted" style="white-space:nowrap">${h.at ? thDate(h.at) : ""}</div></div>`).join("")}</div>` : ""}`;
   if (!canApply) return status;
-  // ต้องมีโปรไฟล์ (คำนำหน้า ชื่อ นามสกุล) ก่อน — ระบบเติมลงแบบฟอร์มให้อัตโนมัติ
+  // ยื่นได้ 2 แบบ: เซ็นออนไลน์ (ต้องมีโปรไฟล์ — น้องกรอกแบบฟอร์มให้) หรือ พิมพ์แบบฟอร์มไปเซ็นแล้วอัปโหลด (กระดาษ)
   const o = ownerView();
   const waitName = nameAwaitingStaff();
-  if (!o || !o.first_name || !o.last_name || waitName)
+  const ready = !!(o && o.first_name && o.last_name && !waitName);
+  if (!discMode) discMode = ready ? "sign" : "upload";
+  const tabs = `<div class="seg" style="margin:4px 0 12px">
+      <button class="${discMode === "sign" ? "" : "ghost"}" data-dmode="sign">เซ็นออนไลน์</button>
+      <button class="${discMode === "upload" ? "" : "ghost"}" data-dmode="upload">พิมพ์ / อัปโหลด</button>
+    </div>`;
+  const head = `<h2>${d.state === "NONE" ? "ยื่นคำขอส่วนลด" : "ยื่นคำขอใหม่"}</h2>${tabs}`;
+  const terms = `<label style="margin-top:14px">เงื่อนไข (ข้อตกลงในแบบฟอร์ม)</label>
+    <div class="terms">${DISC_TERMS.map((t, i) => `<p><b>${i + 1}.</b> ${esc(t)}</p>`).join("")}<p class="muted">ระเบียบข้อ 4–6: ห้ามยึดถือ/ครอบครองพื้นที่ส่วนกลาง · ห้ามก่อสร้างหรือวางสิ่งของบนพื้นที่ส่วนกลาง · จอดรถภายในรั้วบ้าน ไม่จอดกีดขวางทางเข้า-ออกบ้านผู้อื่น</p></div>`;
+  if (discMode === "upload")
     return `${status}<div class="card">
-      ${hero("profile", waitName ? "การเปลี่ยนชื่อในโปรไฟล์ <b>รอนิติฯ ยืนยัน</b> อยู่ค่ะ ยืนยันแล้วกลับมายื่นคำขอได้เลย" : "ก่อนยื่นคำขอ ช่วย<b>กรอกโปรไฟล์</b> (คำนำหน้า ชื่อ นามสกุล) ก่อนนะคะ น้องจะกรอกแบบฟอร์มให้อัตโนมัติ")}
+    ${hero("sign", "ชอบแบบกระดาษ? <b>พิมพ์ฟอร์ม</b> กรอกและเซ็นให้ครบ แล้ว<b>ถ่ายรูปหรือสแกน</b>ส่งมาได้เลยค่ะ")}
+    ${head}
+    <p><b>1.</b> ดาวน์โหลดแบบฟอร์มไปพิมพ์ ${ready ? "(น้องเติมชื่อ บ้านเลขที่ และวันที่ให้แล้ว)" : "(แบบฟอร์มเปล่า)"} หรือรับแบบฟอร์มได้ที่สำนักงานนิติฯ</p>
+    <button class="ghost" id="btnPrintForm">ดาวน์โหลดแบบฟอร์ม (PDF)</button>
+    <p class="muted">เปิดแล้วกด "บันทึก/แชร์" เพื่อส่งไปพิมพ์ หรือเก็บไว้ในเครื่อง</p>
+    <p style="margin-top:12px"><b>2.</b> กรอกข้อมูลและเซ็นชื่อในแบบฟอร์มให้ครบ (ไม่ต้องแนบสำเนาบัตรประชาชน)</p>
+    <p style="margin-top:12px"><b>3.</b> ถ่ายรูปทุกหน้า หรือแนบไฟล์สแกน (PDF) ที่เซ็นแล้ว</p>
+    <input type="file" id="dfiles" accept="image/*,application/pdf" multiple class="filepick-input" />
+    <label for="dfiles" class="filepick-btn">📎 เลือกรูป / ไฟล์ PDF</label>
+    <div id="dfileList" class="muted" style="margin-top:6px">ยังไม่ได้เลือกไฟล์ (เลือกได้หลายรูป สูงสุด 4 รูป หรือ PDF 1 ไฟล์)</div>
+    ${terms}
+    <div class="check" style="margin-top:10px"><input type="checkbox" id="dok" /><label for="dok" style="margin:0">ข้าพเจ้ายืนยันว่าเอกสารที่แนบเป็นแบบฟอร์มที่ข้าพเจ้ากรอกและลงนามเอง และยอมรับเงื่อนไขทั้งหมด</label></div>
+    <button id="btnDiscUp">ส่งแบบฟอร์มที่เซ็นแล้ว</button>
+  </div>`;
+  if (!ready)
+    return `${status}<div class="card">
+      ${head}
+      ${hero("profile", waitName ? "การเปลี่ยนชื่อในโปรไฟล์ <b>รอนิติฯ ยืนยัน</b> อยู่ค่ะ ยืนยันแล้วกลับมาเซ็นออนไลน์ได้เลย (หรือใช้แบบพิมพ์ฟอร์ม/อัปโหลดก็ได้)" : "เซ็นออนไลน์ต้อง<b>กรอกโปรไฟล์</b> (คำนำหน้า ชื่อ นามสกุล) ก่อนนะคะ น้องจะกรอกแบบฟอร์มให้อัตโนมัติ")}
       ${waitName ? "" : `<button onclick="window.__openProfileForm=true;location.hash='#profile'">ไปกรอกโปรไฟล์</button>`}
     </div>`;
   const f = formValues();
   return `${status}<div class="card">
     ${hero("sign", "น้องกรอกแบบฟอร์มให้แล้ว! อ่านเงื่อนไข ติ๊กยอมรับ แล้ว<b>เซ็นชื่อ</b>ได้เลยค่ะ")}
-    <h2>${d.state === "NONE" ? "ยื่นคำขอส่วนลด" : "ยื่นคำขอใหม่"}</h2>
+    ${head}
     <div class="row" style="border:0"><div class="muted">ชื่อผู้ยื่น</div><div><b>${esc(f.name)}</b></div></div>
     <div class="row" style="border:0"><div class="muted">บ้านเลขที่</div><div><b>${esc(house().house_no)}</b></div></div>
     <div class="row" style="border:0"><div class="muted">วันที่</div><div><b>${esc(f.date)}</b></div></div>
     <p class="muted">ข้อมูลไม่ถูกต้อง? แก้ได้ที่หน้าโปรไฟล์</p>
     <button class="ghost" id="btnPreview">ดูแบบฟอร์มที่กรอกแล้ว (PDF)</button>
-    <label style="margin-top:14px">เงื่อนไข (ข้อตกลงในแบบฟอร์ม)</label>
-    <div class="terms">${DISC_TERMS.map((t, i) => `<p><b>${i + 1}.</b> ${esc(t)}</p>`).join("")}<p class="muted">ระเบียบข้อ 4–6: ห้ามยึดถือ/ครอบครองพื้นที่ส่วนกลาง · ห้ามก่อสร้างหรือวางสิ่งของบนพื้นที่ส่วนกลาง · จอดรถภายในรั้วบ้าน ไม่จอดกีดขวางทางเข้า-ออกบ้านผู้อื่น</p></div>
+    ${terms}
     <div class="check" style="margin-top:10px"><input type="checkbox" id="dok" /><label for="dok" style="margin:0">ข้าพเจ้าอ่านและยอมรับเงื่อนไขทั้งหมด และยืนยันว่าจะปฏิบัติตามตลอดระยะเวลาที่ได้รับสิทธิ</label></div>
     <label>ลายเซ็น (เซ็นในกรอบด้วยนิ้ว)</label>
     <canvas id="sig" class="sigpad"></canvas>
@@ -907,6 +932,7 @@ function viewDiscount() {
     <button id="btnDisc">ยื่นคำขอส่วนลด</button>
   </div>`;
 }
+let discMode = null;
 const DISC_TERMS = [
   "ชำระค่าส่วนกลางภายในระยะเวลาที่นิติบุคคลกำหนด และปฏิบัติตามข้อ 4, 5 และ 6 ของระเบียบนิติบุคคลฯ ตลอดระยะเวลาที่ได้สิทธิ หากผิดข้อตกลง ยินยอมให้คณะกรรมการยกเลิกสิทธิ์และคืนส่วนลดที่ได้รับตั้งแต่เดือนที่ผิดข้อตกลง",
   "ยินยอมให้นิติบุคคลประกาศหรือเปิดเผยรายชื่อ/เลขที่บ้าน/ภาพถ่าย เพื่อให้สมาชิกร่วมกันตรวจสอบการปฏิบัติตามระเบียบ",
@@ -1160,6 +1186,67 @@ const toB64 = (bytes) => {
 function bindDiscount() {
   bindHouseSelect();
   document.querySelectorAll("button.doc").forEach((b) => (b.onclick = () => openDoc(b.dataset.id, b)));
+  document.querySelectorAll("[data-dmode]").forEach((b) => (b.onclick = () => { discMode = b.dataset.dmode; render(); }));
+  const detailText = () => {
+    const f = formValues();
+    const o = ownerView() ?? {};
+    return `${f.name ? `ชื่อ ${f.name} · ` : ""}บ้าน ${f.houseFull}${o.mobile ? ` · โทร ${o.mobile}` : ""}`;
+  };
+  const submit = async (btn, sign_mode, makeFile) => {
+    btn.disabled = true;
+    btn.textContent = "กำลังส่ง…";
+    try {
+      const file_base64 = toB64(await makeFile());
+      await api("request", { house_id: houseId, kind: "DISCOUNT", detail: detailText() + (sign_mode === "UPLOAD" ? " · แบบฟอร์มกระดาษ (อัปโหลด)" : ""), sign_mode, file_base64 });
+      setFlash("ok", "ยื่นคำขอส่วนลดแล้ว นิติฯ จะแจ้งผลทาง LINE");
+      discMode = null;
+      await load();
+      location.hash = "#notices";
+    } catch (err) {
+      setFlash("err", err.message);
+      render();
+    }
+  };
+  // ── พิมพ์ฟอร์ม / อัปโหลด ──
+  const pf = document.getElementById("btnPrintForm");
+  if (pf) {
+    pf.onclick = async (e) => {
+      e.target.disabled = true;
+      try {
+        const o = ownerView();
+        const filled = o && o.first_name && o.last_name && !nameAwaitingStaff();
+        let bytes;
+        if (filled) bytes = await filledPdf(null);
+        else {
+          const res = await fetch(FORM_URL(), { cache: "no-cache" });
+          if (!res.ok) throw new Error("โหลดแบบฟอร์มไม่สำเร็จ");
+          bytes = new Uint8Array(await res.arrayBuffer());
+        }
+        await showFile(toB64(bytes), "application/pdf", `แบบฟอร์มขอส่วนลด-${house().house_no.replace(/\//g, "-")}.pdf`);
+      } catch (err) {
+        alert(err.message);
+      }
+      e.target.disabled = false;
+    };
+    const inp = document.getElementById("dfiles");
+    inp.onchange = () => {
+      const fs = [...(inp.files ?? [])];
+      document.getElementById("dfileList").textContent = fs.length ? fs.map((x) => x.name).join(", ") : "ยังไม่ได้เลือกไฟล์";
+    };
+    document.getElementById("btnDiscUp").onclick = async (e) => {
+      const fs = [...(inp.files ?? [])];
+      if (!fs.length) return alert("กรุณาแนบรูปหรือไฟล์แบบฟอร์มที่เซ็นแล้ว");
+      const pdfs = fs.filter((x) => x.type === "application/pdf" || /\.pdf$/i.test(x.name));
+      const imgs = fs.filter((x) => x.type.startsWith("image/"));
+      if (pdfs.length && fs.length > 1) return alert("แนบ PDF ได้ 1 ไฟล์ หรือแนบเป็นรูป (สูงสุด 4 รูป)");
+      if (!pdfs.length && (imgs.length !== fs.length || imgs.length > 4)) return alert("แนบเป็นรูปได้สูงสุด 4 รูป (JPG/PNG)");
+      if (pdfs.length && pdfs[0].size > 8 * 1024 * 1024) return alert("ไฟล์ PDF ใหญ่เกิน 8 MB");
+      if (!document.getElementById("dok").checked) return alert("กรุณาติ๊กยืนยันและยอมรับเงื่อนไข");
+      await submit(e.target, "UPLOAD", async () => (pdfs.length ? new Uint8Array(await pdfs[0].arrayBuffer()) : await imagesToPdf(imgs)));
+    };
+    return;
+  }
+  // ── เซ็นออนไลน์ ──
   const pv = document.getElementById("btnPreview");
   if (!pv) return;
   pv.onclick = async (e) => {
@@ -1177,21 +1264,22 @@ function bindDiscount() {
   document.getElementById("btnDisc").onclick = async (e) => {
     if (!document.getElementById("dok").checked) return alert("กรุณาติ๊กยอมรับเงื่อนไข");
     if (!sigDirty) return alert("กรุณาเซ็นชื่อในกรอบ");
-    e.target.disabled = true;
-    e.target.textContent = "กำลังส่ง…";
-    try {
-      const f = formValues();
-      const file_base64 = toB64(await filledPdf(document.getElementById("sig")));
-      const o = ownerView() ?? {};
-      await api("request", { house_id: houseId, kind: "DISCOUNT", detail: `ชื่อ ${f.name} · บ้าน ${f.houseFull}${o.mobile ? ` · โทร ${o.mobile}` : ""}`, sign_mode: "SIGNED", file_base64 });
-      setFlash("ok", "ยื่นคำขอส่วนลดแล้ว นิติฯ จะแจ้งผลทาง LINE");
-      await load();
-      location.hash = "#notices";
-    } catch (err) {
-      setFlash("err", err.message);
-      render();
-    }
+    await submit(e.target, "SIGNED", () => filledPdf(document.getElementById("sig")));
   };
+}
+/** รวมรูปถ่ายแบบฟอร์ม (หลายหน้า) เป็น PDF ไฟล์เดียว — ย่อรูปให้ขนาดพอดีส่งได้ */
+async function imagesToPdf(files) {
+  await loadPdfLib();
+  const doc = await window.PDFLib.PDFDocument.create();
+  for (const f of files) {
+    const { dataUrl } = await resizeImage(f);
+    const jpg = await doc.embedJpg(Uint8Array.from(atob(dataUrl.split(",")[1]), (c) => c.charCodeAt(0)));
+    const w = 595.28, h = 841.89; // A4
+    const sc = Math.min(w / jpg.width, h / jpg.height);
+    const page = doc.addPage([w, h]);
+    page.drawImage(jpg, { x: (w - jpg.width * sc) / 2, y: (h - jpg.height * sc) / 2, width: jpg.width * sc, height: jpg.height * sc });
+  }
+  return await doc.save();
 }
 
 // ───────────── router ─────────────
