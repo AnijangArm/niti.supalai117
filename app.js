@@ -494,6 +494,7 @@ async function resizeImage(file) {
 
 async function readSlip(file) {
   const st = document.getElementById("ocrState");
+  st.classList.remove("ocr-bad");
   st.textContent = "กำลังอ่านสลิป…";
   try {
     const { canvas, ctx, dataUrl } = await resizeImage(file);
@@ -520,7 +521,11 @@ async function readSlip(file) {
     const amt = document.getElementById("amount");
     if (v.amount && !amt.readOnly) amt.value = v.amount;
     else if (v.amount && amt.value && Math.abs(Number(v.amount) - Number(amt.value)) > 0.004)
-      setTimeout(() => (document.getElementById("ocrState").textContent = `ยอดในสลิป ${baht(v.amount)} บาท ไม่ตรงกับยอดที่ต้องชำระ ${baht(amt.value)} บาท — กรุณาตรวจสอบ`), 0);
+      setTimeout(() => {
+        const e = document.getElementById("ocrState");
+        e.textContent = `⚠ ยอดในสลิป ${baht(v.amount)} บาท ไม่ตรงกับยอดที่ต้องชำระ ${baht(amt.value)} บาท — กรุณาตรวจสอบ`;
+        e.classList.add("ocr-bad");
+      }, 0);
     if (v.paid_date) document.getElementById("pdate").value = v.paid_date;
     if (v.paid_time) document.getElementById("ptime").value = v.paid_time;
     if (v.bank_name) document.getElementById("pbank").value = v.bank_name;
