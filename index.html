@@ -7,32 +7,51 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet" />
   <style>
-    :root { --navy:#13294b; --teal:#12907f; --teal-soft:#e7f5f2; --line:#e5e7eb; --muted:#6b7280; --danger:#c0392b; --amber:#b7791f; --bg:#f6f7f9; }
+    /* ธีม "น้องบ้านจัง": เขียวหลังคา ครีมผนังบ้าน มุมโค้งมน */
+    :root { --navy:#1d4a22; --teal:#2e7d32; --teal-soft:#e8f5e3; --leaf:#7cb342; --cream:#fff8ec; --line:#e3ecd9; --muted:#6b7a66; --danger:#d84343; --amber:#c27c0e; --bg:#f6f9f0; }
     * { box-sizing: border-box; }
-    body { margin:0; font-family:'Sarabun',system-ui,sans-serif; background:var(--bg); color:#111827; font-size:16px; }
-    header { background:var(--navy); color:#fff; padding:14px 16px; position:sticky; top:0; z-index:5; }
-    header .t { font-weight:700; }
-    header .s { font-size:12px; opacity:.75; }
-    main { padding:12px 12px 90px; max-width:640px; margin:0 auto; }
-    .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
-    .card h2 { font-size:16px; margin:0 0 8px; }
+    body { margin:0; font-family:'Sarabun',system-ui,sans-serif; background:var(--bg); color:#1f2a1c; font-size:16px;
+      background-image: radial-gradient(circle at 12px 12px, #e6f0dc 2px, transparent 2.5px); background-size: 28px 28px; }
+    header { background:linear-gradient(135deg,#2e7d32,#5a9e3a); color:#fff; padding:12px 16px 14px; position:sticky; top:0; z-index:5;
+      border-radius:0 0 22px 22px; box-shadow:0 4px 14px rgba(46,125,50,.25); display:flex; align-items:center; gap:10px; }
+    header .hd { flex:1; min-width:0; }
+    header .t { font-weight:700; font-size:16px; line-height:1.25; }
+    header .s { font-size:12px; opacity:.85; }
+    header img { width:52px; height:56px; margin:-4px -4px -10px 0; filter:drop-shadow(0 2px 2px rgba(0,0,0,.18)); }
+    main { padding:14px 12px 100px; max-width:640px; margin:0 auto; }
+    .card { background:#fff; border:1.5px solid var(--line); border-radius:20px; padding:16px; margin-bottom:14px; box-shadow:0 2px 0 #dfe9d3; }
+    .card h2 { font-size:17px; margin:0 0 8px; color:var(--navy); }
+    /* น้องบ้านจัง + กล่องคำพูด */
+    .hero { display:flex; align-items:flex-end; gap:6px; margin:2px 0 12px; }
+    .hero img { width:92px; height:98px; flex:none; filter:drop-shadow(0 3px 3px rgba(0,0,0,.12)); }
+    .hero.sm img { width:64px; height:68px; }
+    .bubble { position:relative; background:#fff; border:2px solid #cfe3c4; border-radius:18px; padding:10px 14px; font-size:14.5px; color:var(--navy); margin-bottom:18px; box-shadow:0 2px 0 #dfe9d3; }
+    .bubble:before { content:""; position:absolute; left:-10px; bottom:14px; border:8px solid transparent; border-right-color:#cfe3c4; }
+    .bubble b { color:var(--teal); }
+    .empty { text-align:center; padding:6px 0 2px; } .empty img { width:110px; opacity:.95; } .empty div { color:var(--muted); font-size:14px; }
+    .loadbox { text-align:center; padding:30px 0; } .loadbox img { width:130px; animation:bob 1s ease-in-out infinite; } .loadbox div { color:var(--muted); }
+    @keyframes bob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-8px); } }
+    .alert img { width:40px; height:43px; vertical-align:middle; margin:-6px 6px -6px -4px; }
     .big { font-size:28px; font-weight:700; }
     .muted { color:var(--muted); font-size:13px; }
     .row { display:flex; justify-content:space-between; gap:8px; padding:6px 0; border-bottom:1px dashed var(--line); }
     .row:last-child { border-bottom:0; }
     label { display:block; font-size:14px; margin:10px 0 4px; }
-    input, select, textarea { width:100%; padding:10px; border:1px solid var(--line); border-radius:10px; font:inherit; background:#fff; }
-    button { font:inherit; border:0; border-radius:10px; padding:12px; width:100%; background:var(--teal); color:#fff; font-weight:600; margin-top:12px; }
-    button.ghost { background:#fff; color:var(--navy); border:1px solid var(--line); }
+    input, select, textarea { width:100%; padding:11px 12px; border:1.5px solid #d6e5cc; border-radius:14px; font:inherit; background:#fff; }
+    input:focus, select:focus, textarea:focus { outline:none; border-color:var(--leaf); box-shadow:0 0 0 3px #e3f1d6; }
+    button { font:inherit; border:0; border-radius:999px; padding:12px; width:100%; background:linear-gradient(180deg,#43a047,#2e7d32); color:#fff; font-weight:700; margin-top:12px; box-shadow:0 3px 0 #1d5e22; }
+    button:active { transform:translateY(2px); box-shadow:0 1px 0 #1d5e22; }
+    button.ghost { background:#fff; color:var(--navy); border:1.5px solid #cfe3c4; box-shadow:0 2px 0 #dfe9d3; }
     button.danger { background:#fff; color:var(--danger); border:1px solid #f3c3bd; }
     button:disabled { opacity:.5; }
-    nav { position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1px solid var(--line); display:grid; grid-template-columns:repeat(5,1fr); padding-bottom:env(safe-area-inset-bottom); }
-    nav a { text-align:center; padding:10px 2px; font-size:12px; color:var(--muted); text-decoration:none; }
-    nav a.on { color:var(--teal); font-weight:700; }
+    nav { position:fixed; bottom:0; left:0; right:0; background:#fff; border-top:1.5px solid var(--line); display:grid; grid-template-columns:repeat(5,1fr); padding-bottom:env(safe-area-inset-bottom); border-radius:22px 22px 0 0; box-shadow:0 -4px 14px rgba(46,125,50,.12); }
+    nav a { text-align:center; padding:6px 2px 8px; font-size:12px; color:var(--muted); text-decoration:none; }
+    nav a img { display:block; width:34px; height:36px; margin:0 auto 1px; opacity:.55; filter:grayscale(.6); transition:transform .15s; }
+    nav a.on { color:var(--teal); font-weight:700; } nav a.on img { opacity:1; filter:none; transform:translateY(-3px) scale(1.12); }
     .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; background:#eef0f3; color:#374151; white-space:nowrap; }
     .b-ok { background:var(--teal-soft); color:var(--teal); } .b-warn { background:#fdf3e1; color:var(--amber); } .b-bad { background:#fdecea; color:var(--danger); }
     .months { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; }
-    .m { text-align:center; padding:6px 2px; border-radius:8px; font-size:12px; background:#eef0f3; }
+    .m { text-align:center; padding:6px 2px; border-radius:12px; font-size:12px; background:#eef2ea; }
     .m.FULL { background:var(--teal-soft); color:var(--teal); } .m.PARTIAL, .m.DUE { background:#fdf3e1; color:var(--amber); } .m.OVERDUE { background:#fdecea; color:var(--danger); }
     .alert { padding:10px 12px; border-radius:10px; font-size:14px; margin-bottom:12px; }
     .alert.ok { background:var(--teal-soft); color:#0b6b5e; } .alert.err { background:#fdecea; color:var(--danger); } .alert.info { background:#eef4ff; color:#1e3a8a; }
@@ -58,18 +77,20 @@
     input.locked { background:#f1f5f9; font-weight:700; } .radio { display:flex; gap:6px; align-items:center; margin:0; font-size:15px; font-weight:normal; } .radio input { width:auto; margin:0; } .req { color:#c0392b; }
     .check { display:flex; gap:8px; align-items:flex-start; font-size:14px; } .check input { width:auto; margin-top:4px; }
     .hidden { display:none !important; }
+    .terms { max-height:220px; overflow:auto; border:1.5px solid #d6e5cc; border-radius:14px; padding:4px 12px; background:var(--cream); font-size:14px; }
+    .terms p { margin:8px 0; }
     .seg { display:flex; gap:6px; } .seg button { margin-top:0; }
   </style>
 </head>
 <body>
-  <header><div class="t" id="village">นิติบุคคลหมู่บ้าน</div><div class="s" id="asof">กำลังโหลด…</div></header>
-  <main id="app"><div class="card">กำลังเปิด…</div></main>
+  <header><div class="hd"><div class="t" id="village">นิติบุคคลหมู่บ้าน</div><div class="s" id="asof">กำลังโหลด…</div></div><img src="mascot-wave.png" alt="น้องบ้านจัง" /></header>
+  <main id="app"><div class="loadbox"><img src="mascot-loading.png" alt="" /><div>น้องบ้านจังกำลังเปิดข้อมูลให้…</div></div></main>
   <nav id="nav" class="hidden">
-    <a href="#balance" data-v="balance">ยอดค้าง</a>
-    <a href="#pay" data-v="pay">แจ้งชำระ</a>
-    <a href="#receipts" data-v="receipts">ใบเสร็จ</a>
-    <a href="#notices" data-v="notices">แจ้งเตือน</a>
-    <a href="#profile" data-v="profile">โปรไฟล์</a>
+    <a href="#balance" data-v="balance"><img src="mascot-balance.png" alt="" />ยอดค้าง</a>
+    <a href="#pay" data-v="pay"><img src="mascot-pay.png" alt="" />แจ้งชำระ</a>
+    <a href="#receipts" data-v="receipts"><img src="mascot-receipts.png" alt="" />ใบเสร็จ</a>
+    <a href="#notices" data-v="notices"><img src="mascot-notices.png" alt="" />แจ้งเตือน</a>
+    <a href="#profile" data-v="profile"><img src="mascot-profile.png" alt="" />โปรไฟล์</a>
   </nav>
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>

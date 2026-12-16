@@ -81,7 +81,11 @@ async function load() {
 }
 
 const house = () => me.houses.find((h) => h.house_id === houseId);
-const msg = () => (flash ? `<div class="alert ${flash[0]}">${esc(flash[1])}</div>` : "");
+const msg = () => (flash ? `<div class="alert ${flash[0]}">${flash[0] === "ok" ? `<img src="mascot-success.png" alt="" />` : flash[0] === "err" ? `<img src="mascot-error.png" alt="" />` : ""}${esc(flash[1])}</div>` : "");
+// ───── น้องบ้านจัง (มาสคอตของหมู่บ้าน) — ท่าทางตามเมนู ─────
+const MASCOT = (pose) => `mascot-${pose}.png`;
+const hero = (pose, html, small) => `<div class="hero${small ? " sm" : ""}"><img src="${MASCOT(pose)}" alt="น้องบ้านจัง" /><div class="bubble">${html}</div></div>`;
+const emptyBox = (text) => `<div class="empty"><img src="mascot-empty.png" alt="" /><div>${esc(text)}</div></div>`;
 function setFlash(kind, text) {
   flash = [kind, text];
 }
@@ -98,9 +102,65 @@ function bindHouseSelect() {
   };
 }
 
+// ───────────── เจ้าหน้าที่/กรรมการนิติฯ ─────────────
+function staffCard() {
+  if (me.staff) return `<div class="card"><h2>สำหรับเจ้าหน้าที่นิติฯ</h2><div class="muted">ผูกกับบัญชี ${esc(me.staff.name)}</div><button onclick="location.hash='#directory'">สมุดโทรศัพท์ลูกบ้าน</button></div>`;
+  return `<details class="card"><summary class="muted">สำหรับเจ้าหน้าที่/กรรมการนิติฯ: ผูก LINE กับบัญชีผู้ใช้</summary>
+    ${me.staff_pending ? `<div class="alert info" style="margin-top:8px">รอนิติฯ ยืนยันในรอบซิงก์ถัดไป</div>` : ""}
+    <label>โค้ดเจ้าหน้าที่ (จากผู้ดูแลระบบ)</label><input id="staffCode" placeholder="เช่น ABCD-EFGH" maxlength="12" style="text-transform:uppercase;letter-spacing:2px" />
+    <button class="ghost" id="btnStaff">ผูก LINE เจ้าหน้าที่</button></details>`;
+}
+function bindStaffCard() {
+  const b = document.getElementById("btnStaff");
+  if (!b) return;
+  b.onclick = async (e) => {
+    e.target.disabled = true;
+    try {
+      await api("staffLink", { code: document.getElementById("staffCode").value });
+      setFlash("ok", "ส่งคำขอผูก LINE เจ้าหน้าที่แล้ว — ใช้งานได้หลังนิติฯ ซิงก์ข้อมูล (ไม่เกิน 1 ชม.)");
+      await load();
+      render();
+    } catch (err) {
+      setFlash("err", err.message);
+      render();
+    }
+  };
+}
+let dirData = null;
+function viewDirectory() {
+  if (!me.staff) return `${msg()}<div class="card"><p class="muted">เฉพาะเจ้าหน้าที่/กรรมการนิติฯ ที่ผูก LINE แล้ว</p></div>`;
+  return `${msg()}${hero("directory", "สมุดโทรศัพท์ลูกบ้าน สำหรับงานนิติฯ เท่านั้นนะคะ", true)}<div class="card"><h2>สมุดโทรศัพท์ลูกบ้าน</h2>
+    <div class="muted">ข้อมูลส่วนบุคคล ใช้เพื่องานนิติฯ เท่านั้น · ระบบบันทึกการเปิดดูทุกครั้ง</div>
+    <input id="dirQ" placeholder="ค้นหา บ้านเลขที่ / ชื่อ / เบอร์" style="margin-top:8px" />
+    <div id="dirList" class="muted" style="margin-top:8px">กำลังโหลด…</div></div>`;
+}
+function bindDirectory() {
+  if (!me.staff) return;
+  const list = document.getElementById("dirList");
+  const q = document.getElementById("dirQ");
+  const draw = () => {
+    const k = q.value.trim().toLowerCase();
+    const rows = (dirData ?? []).filter((h) => !k || h.house_no.toLowerCase().includes(k) || h.people.some((p) => (p.name || "").toLowerCase().includes(k) || String(p.mobile || "").replace(/\D/g, "").includes(k.replace(/\D/g, "") || "~")));
+    list.innerHTML = rows.length
+      ? rows.slice(0, 200).map((h) => `<div class="row" style="display:block"><b>บ้าน ${esc(h.house_no)}</b>${h.soi ? ` <span class="muted">ซอย ${esc(h.soi)}</span>` : ""}
+        ${h.people.length ? h.people.map((p) => `<div style="display:flex;justify-content:space-between;gap:8px;margin-top:4px"><div>${esc(p.name)} <span class="muted">${esc(REL_TH[p.relation] ?? "")}</span></div>${p.mobile ? `<a class="callbtn" href="tel:${esc(tel(p.mobile))}">${esc(p.mobile)}</a>` : `<span class="muted">-</span>`}</div>`).join("") : `<div class="muted">ไม่มีข้อมูล</div>`}</div>`).join("")
+      : `<div class="muted">ไม่พบ</div>`;
+  };
+  q.oninput = draw;
+  if (dirData) return draw();
+  api("directory", {})
+    .then((r) => {
+      dirData = r.houses;
+      draw();
+    })
+    .catch((err) => (list.textContent = err.message));
+}
+const REL_TH = { OWNER: "เจ้าของ", RESIDENT: "ผู้พักอาศัย", TENANT: "ผู้เช่า", CONTACT: "ผู้ติดต่อ" };
+
 // ───────────── views ─────────────
 function viewLink(extra = false) {
   return `${msg()}
+  ${hero("wave", extra ? "ผูกบ้านเพิ่มได้เลยค่ะ" : "สวัสดีค่ะ หนู<b>น้องบ้านจัง</b> กรอกโค้ดจากนิติฯ เพื่อเริ่มใช้งานกันเลย")}
   <div class="card">
     <h2>${extra ? "ผูกบ้านเพิ่ม" : "ผูกบัญชี LINE กับบ้าน"}</h2>
     <p class="muted">กรอก "โค้ดผูกบัญชี" 8 ตัวที่ได้รับจากนิติฯ (โค้ดมีอายุ 7 วัน)</p>
@@ -111,9 +171,11 @@ function viewLink(extra = false) {
       ข้อมูลสลิปเก็บไม่เกิน 2 ปี (ยกเว้นกรณีมีข้อพิพาท) ยกเลิกการผูกได้ทุกเมื่อที่เมนูโปรไฟล์</label></div>
     <button id="btnLink">ผูกบัญชี</button>
     ${extra ? `<button class="ghost" onclick="location.hash='#profile'">กลับ</button>` : ""}
-  </div>`;
+  </div>
+  ${staffCard()}`;
 }
 function bindLink() {
+  bindStaffCard();
   document.getElementById("btnLink").onclick = async (e) => {
     e.target.disabled = true;
     try {
@@ -129,11 +191,94 @@ function bindLink() {
   };
 }
 
+// ───── ยอดหนี้รวม (ค้างชำระเกินกำหนด + ค่าใช้จ่ายเพิ่มเติม) ─────
+const INST_TH = { PAID: ["ชำระครบ", "b-ok"], PARTIAL: ["ชำระบางส่วน", "b-warn"], DUE: ["ยังไม่ถึงกำหนด", ""], OVERDUE: ["เลยกำหนด", "b-bad"] };
+const pendingDebtReq = () =>
+  (me.requests ?? []).filter((r) => ["DEBT_PLAN", "DEBT_REDUCE"].includes(r.kind) && r.house_no === house()?.house_no && ["NEW", "RECEIVED", "IN_APPROVAL"].includes(r.status));
+function debtCard() {
+  const d = house()?.data?.debt;
+  if (!d) return "";
+  const pend = pendingDebtReq();
+  return `<div class="card" style="border:2px solid var(--danger)"><h2>ยอดหนี้รวม (ค้างชำระเกินกำหนด)</h2>
+    <div class="muted">เลขที่ ${esc(d.case_no)} · รวมยอด ณ ${thDate(d.as_of)}</div>
+    <div class="big" style="color:var(--danger)">${baht(d.outstanding)} บาท</div>
+    <div class="row" style="border:0"><div class="muted">ยอดหนี้รวม</div><div>${baht(d.total)}</div></div>
+    <div class="row" style="border:0"><div class="muted">ชำระ/หักแล้ว</div><div>${baht(d.paid)}</div></div>
+    <details style="margin-top:6px"><summary class="muted">รายละเอียด (${d.items.length} รายการ)</summary>
+      ${d.items.map((i) => `<div class="row"><div>${esc(i.label)}</div><div>${baht(i.amount)}${Number(i.outstanding) < Number(i.amount) ? `<div class="muted">คงค้าง ${baht(i.outstanding)}</div>` : ""}</div></div>`).join("")}
+    </details>
+    ${(d.installments ?? []).length ? `<h2 style="margin-top:12px">งวดผ่อนชำระ</h2>${d.installments.map((i) => `<div class="row"><div>งวด ${i.seq} · ${thDate(i.due_date)}</div><div>${baht(i.amount)} <span class="badge ${INST_TH[i.status]?.[1] ?? ""}">${INST_TH[i.status]?.[0] ?? i.status}</span></div></div>`).join("")}` : ""}
+    ${pend.length ? pend.map((r) => `<div class="alert info" style="margin-top:8px">${esc(KIND_TH[r.kind])}: รอนิติฯ พิจารณา${r.note ? ` — ${esc(r.note)}` : ""}</div>`).join("") : ""}
+    <button onclick="location.hash='#pay'">แจ้งชำระเงิน</button>
+    <div style="display:flex;gap:8px">
+      <button class="ghost" id="btnDebtPlan" ${pend.some((r) => r.kind === "DEBT_PLAN") ? "disabled" : ""}>ขอผ่อนชำระ</button>
+      <button class="ghost" id="btnDebtReduce" ${pend.some((r) => r.kind === "DEBT_REDUCE") ? "disabled" : ""}>ขอลดหนี้</button>
+    </div>
+    <button class="ghost" onclick="window.__scrollContact=true;location.hash='#profile'">ติดต่อนิติฯ</button>
+    <div id="debtForm" class="hidden" style="margin-top:10px">
+      <h2 id="dfTitle"></h2>
+      <div id="dfPlan"><label>ต้องการผ่อนกี่งวด (เดือน)</label><input id="df_count" type="number" min="2" max="60" value="6" />
+        <label>ยอดที่สะดวกชำระต่องวด (บาท, ไม่บังคับ)</label><input id="df_each" inputmode="decimal" /></div>
+      <div id="dfReduce"><label>ยอดที่ขอลด (บาท, ไม่บังคับ)</label><input id="df_amount" inputmode="decimal" /></div>
+      <label>เหตุผล / รายละเอียด *</label><textarea id="df_reason" rows="3" maxlength="600"></textarea>
+      <p class="muted">นิติฯ จะพิจารณาและแจ้งผลทาง LINE · ระหว่างรอผลยังชำระบางส่วนได้ตามปกติ</p>
+      <button id="btnDebtSend">ส่งคำขอ</button>
+      <button class="ghost" id="btnDebtCancel">ยกเลิก</button>
+    </div>
+  </div>`;
+}
+function bindBalance() {
+  bindHouseSelect();
+  const form = document.getElementById("debtForm");
+  if (!form) return;
+  let kind = null;
+  const open = (k) => {
+    kind = k;
+    form.classList.remove("hidden");
+    document.getElementById("dfTitle").textContent = k === "DEBT_PLAN" ? "ขอผ่อนชำระ" : "ขอลดหนี้";
+    document.getElementById("dfPlan").classList.toggle("hidden", k !== "DEBT_PLAN");
+    document.getElementById("dfReduce").classList.toggle("hidden", k !== "DEBT_REDUCE");
+    form.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  const bp = document.getElementById("btnDebtPlan");
+  const br = document.getElementById("btnDebtReduce");
+  if (bp) bp.onclick = () => open("DEBT_PLAN");
+  if (br) br.onclick = () => open("DEBT_REDUCE");
+  document.getElementById("btnDebtCancel").onclick = () => form.classList.add("hidden");
+  document.getElementById("btnDebtSend").onclick = async (e) => {
+    const reason = document.getElementById("df_reason").value.trim();
+    if (reason.length < 3) return alert("ระบุเหตุผล / รายละเอียด");
+    const d = house().data.debt;
+    let detail;
+    if (kind === "DEBT_PLAN") {
+      const n = Number(document.getElementById("df_count").value);
+      if (!(n >= 2 && n <= 60)) return alert("จำนวนงวด 2–60");
+      const each = document.getElementById("df_each").value.trim();
+      detail = `ขอผ่อนชำระ ${n} งวด${each ? ` งวดละ ${each} บาท` : ""} (ยอดคงค้าง ${baht(d.outstanding)} บาท, ${d.case_no}) — ${reason}`;
+    } else {
+      const amt = document.getElementById("df_amount").value.trim();
+      detail = `ขอลดหนี้${amt ? ` ${amt} บาท` : ""} (ยอดคงค้าง ${baht(d.outstanding)} บาท, ${d.case_no}) — ${reason}`;
+    }
+    e.target.disabled = true;
+    try {
+      await api("request", { house_id: houseId, kind, detail: detail.slice(0, 1000) });
+      setFlash("ok", "ส่งคำขอแล้ว นิติฯ จะแจ้งผลทาง LINE");
+      await load();
+      render();
+    } catch (err) {
+      setFlash("err", err.message);
+      render();
+    }
+  };
+}
+
 function viewBalance() {
   const h = house();
   const d = h.data;
   const open = d?.open ?? [];
+  const owe = Number(d?.outstanding) > 0;
   return `${msg()}
+  ${owe ? hero("balance", `อุ๊ย! บ้าน ${esc(h.house_no)} มียอดค้าง <b>${baht(d.outstanding)} บาท</b> ชำระได้ง่ายๆ ที่ปุ่มแจ้งชำระเลยค่ะ`) : hero("success", d ? "เยี่ยมไปเลย! <b>ไม่มียอดค้าง</b> ขอบคุณที่ชำระตรงเวลานะคะ" : "รอนิติฯ ส่งข้อมูลยอดล่าสุดอยู่นะคะ")}
   <div class="card">${houseSelect()}
     ${h.provisional ? `<div class="alert info" style="margin-top:8px">รอนิติฯ ยืนยันการผูกบัญชีในรอบ sync ถัดไป</div>` : ""}
     <div class="muted" style="margin-top:8px">ยอดค้างชำระรวม</div>
@@ -141,8 +286,9 @@ function viewBalance() {
     ${Number(d?.credit) > 0 ? `<div class="muted">เครดิตคงเหลือ ${baht(d.credit)} บาท (หักจากยอดที่ต้องชำระให้อัตโนมัติ)</div>` : ""}
     <button onclick="location.hash='#pay'">แจ้งชำระเงิน</button>
   </div>
+  ${debtCard()}
   <div class="card"><h2>รายการค้างชำระ</h2>
-    ${open.length ? open.map((o) => `<div class="row"><div>${esc(o.billing_no)}<div class="muted">${o.period_start ? `${thDate(o.period_start)} – ${thDate(o.period_end)}` : o.kind === "OPENING" ? "ยอดยกมา" : esc(o.kind)} · ครบกำหนด ${thDate(o.due_date)}</div>${Number(o.credit_used) > 0 ? `<div class="muted">หักเครดิตแล้ว ${baht(o.credit_used)} บาท</div>` : ""}</div><div><b>${baht(o.outstanding)}</b></div></div>`).join("") : `<div class="muted">ไม่มียอดค้าง</div>`}
+    ${open.length ? open.map((o) => `<div class="row"><div>${esc(o.billing_no)}<div class="muted">${o.period_start ? `${thDate(o.period_start)} – ${thDate(o.period_end)}` : o.kind === "OPENING" ? "ยอดยกมา" : esc(o.kind)} · ครบกำหนด ${thDate(o.due_date)}</div>${Number(o.credit_used) > 0 ? `<div class="muted">หักเครดิตแล้ว ${baht(o.credit_used)} บาท</div>` : ""}</div><div><b>${baht(o.outstanding)}</b></div></div>`).join("") : emptyBox("ไม่มียอดค้าง สบายใจได้เลย")}
   </div>
   <div class="card"><h2>สถานะรายเดือน ปี ${new Date().getFullYear() + 543}</h2>
     <div class="months">${[...(d?.months ?? [])].sort((a, b) => a.month.localeCompare(b.month)).map((m) => `<div class="m ${m.status}">${TH_M[Number(m.month.slice(5, 7)) - 1]}<br>${MONTH_TH[m.status] ?? ""}</div>`).join("") || `<div class="muted" style="grid-column:1/-1">ยังไม่มียอดเรียกเก็บปีนี้</div>`}</div>
@@ -167,6 +313,7 @@ function viewPay() {
   const methods = me.methods ?? [];
   const m6 = openBlocks("M6").length > 0, m12 = openBlocks("M12").length > 0;
   return `${msg()}
+  ${hero("pay", "โอนแล้วแนบสลิปได้เลยค่ะ ถ้ายอดตรง <b>ออกใบเสร็จให้อัตโนมัติ</b> ทันที")}
   <div class="card">${houseSelect()}
     <label>ชำระค่าอะไร</label>
     <div class="radios">
@@ -425,9 +572,9 @@ function viewReceipts() {
   const since = new Date();
   since.setMonth(since.getMonth() - 6);
   const rs = (me.receipts ?? []).filter((r) => Number(r.house_id) === houseId && new Date(r.issued_at) >= since).sort((a, b) => (a.issued_at < b.issued_at ? 1 : -1));
-  return `${msg()}<div class="card">${houseSelect()}<h2 style="margin-top:10px">ใบเสร็จรับเงิน</h2>
+  return `${msg()}${hero("receipts", rs.length ? `ใบเสร็จของบ้านคุณ <b>${rs.length} ใบ</b> กดดูหรือบันทึกได้เลยค่ะ` : "ยังไม่มีใบเสร็จในช่วงนี้ค่ะ")}<div class="card">${houseSelect()}<h2 style="margin-top:10px">ใบเสร็จรับเงิน</h2>
     <div class="muted">ย้อนหลัง 6 เดือน (ตั้งแต่ ${thDate(since.toISOString())}) · ใบที่เก่ากว่านี้ติดต่อขอได้ที่นิติฯ</div>
-    ${rs.length ? rs.map((r) => `<div class="row"><div>${esc(r.receipt_no)}<div class="muted">${thDate(r.issued_at)} · ${baht(r.amount)} บาท ${r.status === "VOIDED" ? "· ยกเลิกแล้ว" : ""}</div></div><div><button class="ghost dl" data-no="${esc(r.receipt_no)}" style="margin:0;padding:8px 12px;width:auto">PDF</button></div></div>`).join("") : `<div class="muted">ยังไม่มีใบเสร็จ (ออกให้หลังนิติฯ อนุมัติ)</div>`}
+    ${rs.length ? rs.map((r) => `<div class="row"><div>${esc(r.receipt_no)}<div class="muted">${thDate(r.issued_at)} · ${baht(r.amount)} บาท ${r.status === "VOIDED" ? "· ยกเลิกแล้ว" : ""}</div></div><div><button class="ghost dl" data-no="${esc(r.receipt_no)}" style="margin:0;padding:8px 12px;width:auto">PDF</button></div></div>`).join("") : emptyBox("ยังไม่มีใบเสร็จ (ออกให้หลังนิติฯ อนุมัติ)")}
   </div>`;
 }
 function bindReceipts() {
@@ -438,12 +585,7 @@ function bindReceipts() {
         b.disabled = true;
         try {
           const r = await api("receipt", { receipt_no: b.dataset.no });
-          const bytes = Uint8Array.from(atob(r.base64), (c) => c.charCodeAt(0));
-          const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = r.name;
-          a.click();
+          await showFile(r.base64, "application/pdf", r.name || `${b.dataset.no}.pdf`);
         } catch (err) {
           alert(err.message);
         }
@@ -454,8 +596,9 @@ function bindReceipts() {
 
 function viewNotices() {
   return `${msg()}
+  ${hero("notices", (me.notices ?? []).length ? `มีข่าวจากนิติฯ <b>${me.notices.length} เรื่อง</b> ค่ะ` : "ยังไม่มีแจ้งเตือนใหม่ค่ะ")}
   <div class="card"><h2>แจ้งเตือน</h2>
-    ${(me.notices ?? []).length ? me.notices.map((n) => `<div class="row"><div>${esc(n.body)}<div class="muted">${thDateTime(n.created_at)}</div></div></div>`).join("") : `<div class="muted">ยังไม่มี</div>`}
+    ${(me.notices ?? []).length ? me.notices.map((n) => `<div class="row"><div>${esc(n.body)}<div class="muted">${thDateTime(n.created_at)}</div></div></div>`).join("") : emptyBox("ยังไม่มีแจ้งเตือน")}
   </div>
   <div class="card"><h2>ประวัติการแจ้งชำระ</h2>
     ${(me.submissions ?? []).length ? me.submissions.map((s) => `<div class="row"><div>บ้าน ${esc(s.house_no)} · ${s.pay_category === "OTHER" ? `อื่นๆ: ${esc(s.pay_detail)}` : "ค่าส่วนกลาง"} · ${baht(s.amount)} บาท<div class="muted">${thDateTime(s.created_at)} ${s.method_code === "CASH" ? "· เงินสด" : ""}${s.note ? ` · ${esc(s.note)}` : ""}</div></div><div>${badge(s.status)}</div></div>`).join("") : `<div class="muted">ยังไม่มี</div>`}
@@ -465,14 +608,16 @@ function viewNotices() {
   </div>`;
 }
 
-const KIND_TH = { CONTACT: "แก้เบอร์โทร/อีเมล", OWNER: "เปลี่ยนเจ้าของบ้าน", AREA: "แก้ไขพื้นที่", PLAN: "เปลี่ยนแผนชำระ", DISCOUNT: "ขอส่วนลดตามระเบียบ", UNLINK: "ยกเลิกการผูก", OTHER: "อื่น ๆ / ติดต่อนิติฯ" };
+const KIND_TH = { CONTACT: "แก้ข้อมูลติดต่อ / ข้อมูลใบเสร็จ", OWNER: "เปลี่ยนเจ้าของบ้าน", AREA: "แก้ไขพื้นที่", PLAN: "เปลี่ยนแผนชำระ", DISCOUNT: "ขอส่วนลดตามระเบียบ", UNLINK: "ยกเลิกการผูก", OTHER: "อื่น ๆ / ติดต่อนิติฯ", PROFILE: "แก้ไขข้อมูลของฉัน", DEBT_PLAN: "ขอผ่อนชำระหนี้", DEBT_REDUCE: "ขอลดหนี้" };
 function viewProfile() {
   const h = house();
   return `${msg()}
+  ${hero("profile", "แต่งตัวให้ข้อมูลเป๊ะๆ กันค่ะ! ข้อมูลนี้ใช้ออก<b>ใบเสร็จ</b>และ<b>แบบฟอร์มขอส่วนลด</b>")}
   <div class="card"><h2>บ้านที่ผูกกับ LINE นี้</h2>
     ${me.houses.map((x) => `<div class="row"><div>บ้าน ${esc(x.house_no)}${x.is_primary ? ` <span class="badge b-ok">ผู้ติดต่อหลัก</span>` : ""}${x.provisional ? ` <span class="badge b-warn">รอยืนยัน</span>` : ""}</div></div>`).join("")}
     <button class="ghost" onclick="location.hash='#link'">ผูกบ้านเพิ่ม</button>
   </div>
+  ${ownerCard()}
   <div class="card"><h2>ส่วนลดค่าส่วนกลาง (ปฏิบัติตามระเบียบ)</h2>
     <div class="row" style="border:0"><div class="muted">สถานะ</div><div>${dBadge(discOf().state)}</div></div>
     <button class="ghost" onclick="location.hash='#discount'">${discOf().state === "NONE" ? "ยื่นคำขอส่วนลด" : "ดูสถานะ / เอกสาร"}</button>
@@ -493,11 +638,102 @@ function viewProfile() {
     ${me.village?.contact_url ? `<button id="btnContact">${esc(me.village.contact_label || "ติดต่อนิติฯ")}</button>` : ""}
   </div>
   ${contactsCard()}
+  ${staffCard()}
   <div class="card"><h2>ยกเลิกการผูกบ้าน ${esc(h?.house_no)}</h2>
     <p class="muted">LINE นี้จะไม่เห็นข้อมูลและไม่ได้รับแจ้งเตือนของบ้านนี้อีก</p>
     <button class="danger" id="btnUnlink">ยกเลิกการผูก</button>
   </div>`;
 }
+// ข้อมูลเจ้าของบ้าน (ใช้ออกใบเสร็จ/ใบกำกับภาษี) — ลูกบ้านเห็นข้อมูลของตนเองแบบเต็ม ไม่ปิดบัง
+// ข้อมูลเจ้าของบ้าน (ใช้ออกใบเสร็จ/ใบกำกับภาษี) — ลูกบ้านเห็นข้อมูลของตนเองแบบเต็ม และแก้ไขเองได้
+// เบอร์โทร/อีเมล/ที่อยู่ มีผลในรอบซิงก์ถัดไป · ชื่อ-นามสกุลรอนิติฯ ยืนยัน · นิติฯ เก็บ log ทุกครั้ง
+const TITLES = ["นาย", "นาง", "นางสาว", "ด.ช.", "ด.ญ.", "ดร.", "คุณ", "บริษัท", "ห้างหุ้นส่วนจำกัด", "นิติบุคคล"];
+const pendingProfile = () =>
+  (me.requests ?? []).find((r) => r.kind === "PROFILE" && r.house_no === house()?.house_no && ["NEW", "RECEIVED", "IN_APPROVAL"].includes(r.status));
+function ownerCard() {
+  const h = house();
+  if (!h?.data) return "";
+  const o = h.data.owner;
+  const pend = pendingProfile();
+  const r = (k, v) => `<div class="row" style="border:0"><div class="muted">${k}</div><div style="text-align:right">${esc(v || "-")}</div></div>`;
+  const v = (k) => esc(o?.[k] ?? "");
+  const titleOpts = [...new Set([...(o?.title && !TITLES.includes(o.title) ? [o.title] : []), ...TITLES])];
+  return `<div class="card" id="ownerCard"><h2>ข้อมูลเจ้าของ (สำหรับใบเสร็จ) — บ้าน ${esc(h.house_no)}</h2>
+    ${o ? `${r("ชื่อ", o.name)}${r("โทร", o.mobile)}${r("อีเมล", o.email)}
+    ${r("ที่อยู่", o.address || `บ้านเลขที่ ${h.house_no} (ที่อยู่ในโครงการ)`)}
+    ${r("เลขประจำตัวผู้เสียภาษี", o.tax_id ? `${o.tax_id}${o.tax_branch ? ` (${o.tax_branch})` : ""}` : "")}` : `<p class="muted">ยังไม่มีข้อมูล หรือยังไม่ได้ยินยอม PDPA · ใบเสร็จจะออกในนามบ้านเลขที่</p>`}
+    ${pend ? `<div class="alert info" style="margin-top:8px">มีการแก้ไขที่รอดำเนินการ${pend.note ? `: ${esc(pend.note)}` : " (นิติฯ จะรับเรื่องในรอบซิงก์ถัดไป)"}</div>` : ""}
+    <button class="ghost" id="btnPfOpen">${o ? "แก้ไขข้อมูลของฉัน" : "กรอกข้อมูลของฉัน"}</button>
+    <div id="pfForm" class="hidden">
+      <label>คำนำหน้า</label>
+      <select id="pf_title"><option value="">— ไม่ระบุ —</option>${titleOpts.map((t) => `<option ${o?.title === t ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>
+      <label>ชื่อ *</label><input id="pf_first" value="${v("first_name") || (o && !o.first_name ? esc(o.name) : "")}" maxlength="100" />
+      <label>นามสกุล</label><input id="pf_last" value="${v("last_name")}" maxlength="100" />
+      <label>เบอร์โทร</label><input id="pf_mobile" value="${v("mobile")}" inputmode="tel" maxlength="30" />
+      <label>อีเมล</label><input id="pf_email" value="${v("email")}" inputmode="email" maxlength="120" />
+      <label>ที่อยู่สำหรับใบเสร็จ</label><textarea id="pf_address" rows="2" maxlength="300" placeholder="เว้นว่าง = ใช้บ้านเลขที่ในโครงการ">${v("address")}</textarea>
+      <label>เลขประจำตัวผู้เสียภาษี (ไม่บังคับ)</label><input id="pf_tax" value="${esc(String(o?.tax_id ?? "").replace(/-/g, ""))}" inputmode="numeric" maxlength="17" placeholder="13 หลัก (สำหรับใบเสร็จ/ใบกำกับภาษี)" />
+      <label>สำนักงานใหญ่ / สาขา (เฉพาะนิติบุคคล)</label><input id="pf_branch" value="${v("tax_branch")}" maxlength="40" placeholder="เช่น สำนักงานใหญ่ / 00001" />
+      <div class="check" style="margin-top:10px"><input type="checkbox" id="pf_ok" /><label for="pf_ok" style="margin:0">ยินยอมให้นิติฯ เก็บและใช้ข้อมูลนี้เพื่อติดต่อและออกใบเสร็จ/ใบกำกับภาษี</label></div>
+      <p class="muted">เบอร์โทร อีเมล ที่อยู่ เลขผู้เสียภาษี จะอัปเดตในรอบซิงก์ถัดไป · การเปลี่ยนคำนำหน้า/ชื่อ/นามสกุล นิติฯ จะตรวจสอบและยืนยันก่อน · ระบบบันทึกประวัติการแก้ไขทุกครั้ง</p>
+      <button id="btnPfSave">บันทึกข้อมูล</button>
+      <button class="ghost" id="btnPfCancel">ยกเลิก</button>
+    </div>
+  </div>`;
+}
+function validTaxId(id) {
+  if (!/^\d{13}$/.test(id)) return false;
+  let sum = 0;
+  for (let i = 0; i < 12; i++) sum += Number(id[i]) * (13 - i);
+  return (11 - (sum % 11)) % 10 === Number(id[12]);
+}
+function bindOwnerCard() {
+  const open = document.getElementById("btnPfOpen");
+  if (!open) return;
+  const form = document.getElementById("pfForm");
+  open.onclick = () => {
+    form.classList.remove("hidden");
+    open.classList.add("hidden");
+  };
+  if (window.__openProfileForm) {
+    window.__openProfileForm = false;
+    open.click();
+    setTimeout(() => document.getElementById("ownerCard")?.scrollIntoView({ behavior: "smooth" }), 60);
+  }
+  document.getElementById("btnPfCancel").onclick = () => render();
+  document.getElementById("btnPfSave").onclick = async (e) => {
+    const val = (id) => document.getElementById(id).value.trim();
+    const p = { title: val("pf_title"), first_name: val("pf_first"), last_name: val("pf_last"), mobile: val("pf_mobile"), email: val("pf_email"), address: val("pf_address"), tax_id: val("pf_tax").replace(/[\s-]/g, ""), tax_branch: val("pf_branch"), consent: document.getElementById("pf_ok").checked };
+    if (p.tax_id && !validTaxId(p.tax_id)) return alert("เลขประจำตัวผู้เสียภาษีไม่ถูกต้อง (13 หลัก)");
+    if (!p.first_name) return alert("กรอกชื่อ");
+    if (p.mobile && !/^[0-9+\-\s()]{6,30}$/.test(p.mobile)) return alert("เบอร์โทรไม่ถูกต้อง");
+    if (p.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) return alert("อีเมลไม่ถูกต้อง");
+    if (!p.consent) return alert("กรุณาติ๊กยินยอมให้นิติฯ เก็บข้อมูล");
+    e.target.disabled = true;
+    try {
+      const name = `${p.title}${p.first_name}${p.last_name ? ` ${p.last_name}` : ""}`;
+      await api("request", { house_id: houseId, kind: "PROFILE", detail: `แก้ไขข้อมูลเจ้าของ: ${name}`, payload: p });
+      setFlash("ok", "บันทึกแล้ว — เบอร์โทร/อีเมล/ที่อยู่ จะอัปเดตในรอบซิงก์ถัดไป การเปลี่ยนชื่อรอนิติฯ ยืนยัน");
+      await load();
+      render();
+    } catch (err) {
+      setFlash("err", err.message);
+      render();
+    }
+  };
+}
+function reqOwnerFix() {
+  const k = document.getElementById("kind");
+  const d = document.getElementById("detail");
+  if (k) k.value = "CONTACT";
+  if (d) {
+    if (!d.value) d.value = "ขอแก้ไขเลขประจำตัวผู้เสียภาษี (และสาขา กรณีนิติบุคคล): ";
+    k?.dispatchEvent(new Event("change"));
+    d.scrollIntoView({ behavior: "smooth", block: "center" });
+    d.focus();
+  }
+}
+window.reqOwnerFix = reqOwnerFix;
 // สมุดผู้ติดต่อ (รปภ. คนสวน ช่าง ฯลฯ) — นิติฯ เลือกว่ารายการใดแสดงให้ลูกบ้าน
 const tel = (p) => String(p || "").split(/[,/]/)[0].replace(/[^0-9+]/g, "");
 function contactsCard() {
@@ -505,20 +741,22 @@ function contactsCard() {
   if (!list.length) return "";
   const groups = {};
   list.forEach((c) => (groups[c.category] ??= []).push(c));
-  return `<div class="card" id="contacts"><h2>เบอร์ติดต่อในหมู่บ้าน</h2>
+  return `<div class="card" id="contacts">${hero("contact", "มีเรื่องด่วน โทรหาได้เลยค่ะ", true)}<h2>เบอร์ติดต่อในหมู่บ้าน</h2>
     ${Object.entries(groups).map(([cat, cs]) => `<div class="cgrp">${esc(cat)}</div>${cs.map((c) => `<div class="row"><div><b>${esc(c.name)}</b>${c.company ? ` <span class="muted">${esc(c.company)}</span>` : ""}
       <div class="muted">${[c.phone, c.phone2].filter(Boolean).map(esc).join(" · ")}${c.line_id ? ` · LINE ${esc(c.line_id)}` : ""}${c.hours ? `<br>${esc(c.hours)}` : ""}${c.note ? `<br>${esc(c.note)}` : ""}</div></div>
       ${c.phone || c.phone2 ? `<a class="callbtn" href="tel:${esc(tel(c.phone || c.phone2))}">โทร</a>` : ""}</div>`).join("")}`).join("")}
   </div>`;
 }
 const HINT = {
-  CONTACT: "ระบุเบอร์โทรหรืออีเมลใหม่ นิติฯ จะแก้ไขให้",
+  CONTACT: "ระบุเบอร์โทร อีเมล ชื่อ-นามสกุล ที่อยู่ หรือเลขประจำตัวผู้เสียภาษีที่ถูกต้อง นิติฯ จะแก้ไขให้",
   OWNER: "แนบเอกสารกับนิติฯ โดยตรง — เมื่อเปลี่ยนเจ้าของ การผูก LINE เดิมจะถูกยกเลิก",
   AREA: "ระบุพื้นที่ตามโฉนด นิติฯ จะตรวจสอบและขออนุมัติ",
   OTHER: "",
 };
 function bindProfile() {
   bindHouseSelect();
+  bindStaffCard();
+  bindOwnerCard();
   const k = document.getElementById("kind");
   if (window.__preKind === "DISCOUNT") {
     window.__preKind = null;
@@ -613,7 +851,7 @@ function viewDiscount() {
   const d = discOf();
   const canApply = ["NONE", "REJECTED", "REVOKED", "EXPIRED"].includes(d.state);
   const period = d.from ? `ตั้งแต่ ${thDate(d.from)}${d.to ? ` ถึง ${thDate(d.to)}` : " (ไม่มีกำหนดสิ้นสุด)"}` : "";
-  const status = `${msg()}<div class="card">${houseSelect()}<h2 style="margin-top:10px">ส่วนลดค่าส่วนกลาง (ปฏิบัติตามระเบียบ)</h2>
+  const status = `${msg()}${hero("discount", ["APPROVED", "APPROVED_FUTURE"].includes(d.state) ? "เย้! บ้านคุณได้<b>ส่วนลดทำตามระเบียบ</b> อย่าลืมชำระตรงเวลานะคะ ไม่งั้นส่วนลดหายนะ" : "ทำตามระเบียบหมู่บ้าน รับ<b>ส่วนลดค่าส่วนกลาง</b>ได้ค่ะ")}<div class="card">${houseSelect()}<h2 style="margin-top:10px">ส่วนลดค่าส่วนกลาง (ปฏิบัติตามระเบียบ)</h2>
     <div class="row" style="border:0"><div>สถานะ</div><div>${dBadge(d.state)}</div></div>
     ${period ? `<div class="muted">${["PENDING", "RETURNED"].includes(d.state) ? "ช่วงที่ขอ" : "ช่วงที่มีผล"}: ${esc(period)}</div>` : ""}
     ${d.note ? `<div class="alert ${["REJECTED", "REVOKED"].includes(d.state) ? "err" : "info"}" style="margin-top:8px">${["REJECTED", "REVOKED"].includes(d.state) ? "เหตุผล: " : ""}${esc(d.note)}</div>` : ""}
@@ -624,48 +862,156 @@ function viewDiscount() {
   </div>
   ${(d.history ?? []).length ? `<div class="card"><h2>ประวัติ</h2>${d.history.map((h) => `<div class="row"><div>${esc(h.text)}${h.note ? `<div class="muted">${esc(h.note)}</div>` : ""}</div><div class="muted" style="white-space:nowrap">${h.at ? thDate(h.at) : ""}</div></div>`).join("")}</div>` : ""}`;
   if (!canApply) return status;
+  // ต้องมีโปรไฟล์ (คำนำหน้า ชื่อ นามสกุล) ก่อน — ระบบเติมลงแบบฟอร์มให้อัตโนมัติ
+  const o = house()?.data?.owner;
+  if (!o || !o.first_name || !o.last_name || pendingProfile())
+    return `${status}<div class="card">
+      ${hero("profile", pendingProfile() ? "ข้อมูลโปรไฟล์ที่แก้ไว้ <b>รอนิติฯ อัปเดต</b> อยู่ค่ะ เสร็จแล้วกลับมายื่นคำขอได้เลย" : "ก่อนยื่นคำขอ ช่วย<b>กรอกโปรไฟล์</b> (คำนำหน้า ชื่อ นามสกุล) ก่อนนะคะ น้องจะกรอกแบบฟอร์มให้อัตโนมัติ")}
+      ${pendingProfile() ? "" : `<button onclick="window.__openProfileForm=true;location.hash='#profile'">ไปกรอกโปรไฟล์</button>`}
+    </div>`;
+  const f = formValues();
   return `${status}<div class="card">
+    ${hero("sign", "น้องกรอกแบบฟอร์มให้แล้ว! อ่านเงื่อนไข ติ๊กยอมรับ แล้ว<b>เซ็นชื่อ</b>ได้เลยค่ะ")}
     <h2>${d.state === "NONE" ? "ยื่นคำขอส่วนลด" : "ยื่นคำขอใหม่"}</h2>
-    <p class="muted">ยื่นแบบคำขอ แล้วรอนิติฯ อนุมัติ — เมื่ออนุมัติแล้ว ส่วนลดจะแสดงและหักให้อัตโนมัติตอนแจ้งชำระ</p>
-    <button class="ghost" id="btnForm">อ่าน / ดาวน์โหลดแบบคำขอ (PDF)</button>
-    <label>ชื่อ–นามสกุลผู้ยื่น <span class="req">*</span></label><input id="dname" value="${esc(me.user?.name ?? "")}" maxlength="80" />
-    <label>เบอร์โทรศัพท์ <span class="req">*</span></label><input id="dphone" inputmode="tel" maxlength="20" />
-    <label>วิธียื่นแบบคำขอ</label>
-    <div class="radios">
-      <label class="radio"><input type="radio" name="dmode" value="SIGNED" checked /> เซ็นบนหน้าจอ</label>
-      <label class="radio"><input type="radio" name="dmode" value="UPLOAD" /> พิมพ์เซ็นแล้วอัปโหลด</label>
-    </div>
-    <div id="mSigned">
-      <label>ลายเซ็น (เซ็นในกรอบด้วยนิ้ว)</label>
-      <canvas id="sig" class="sigpad"></canvas>
-      <button class="ghost" id="btnSigClear" style="margin-top:6px">ล้างลายเซ็น</button>
-    </div>
-    <div id="mUpload" class="hidden">
-      <p class="muted">ดาวน์โหลดแบบคำขอ พิมพ์ กรอก เซ็น แล้วถ่ายรูปหรือสแกนเป็น PDF อัปโหลดกลับมา</p>
-      <label>ไฟล์แบบคำขอที่เซ็นแล้ว (รูป หรือ PDF ไม่เกิน 8 MB) <span class="req">*</span></label>
-      ${filePick("dfile", "image/*,application/pdf", "เลือกไฟล์แบบคำขอ")}
-      <img id="dprev" class="preview hidden" alt="แบบคำขอ" />
-    </div>
-    <div class="check" style="margin-top:12px"><input type="checkbox" id="dok" /><label for="dok" style="margin:0">ข้าพเจ้าอ่านแบบคำขอแล้ว รับรองว่าข้อมูลเป็นความจริง และยินยอมให้นิติฯ เก็บเอกสารนี้เพื่อพิจารณาส่วนลด</label></div>
+    <div class="row" style="border:0"><div class="muted">ชื่อผู้ยื่น</div><div><b>${esc(f.name)}</b></div></div>
+    <div class="row" style="border:0"><div class="muted">บ้านเลขที่</div><div><b>${esc(house().house_no)}</b></div></div>
+    <div class="row" style="border:0"><div class="muted">วันที่</div><div><b>${esc(f.date)}</b></div></div>
+    <p class="muted">ข้อมูลไม่ถูกต้อง? แก้ได้ที่หน้าโปรไฟล์</p>
+    <button class="ghost" id="btnPreview">ดูแบบฟอร์มที่กรอกแล้ว (PDF)</button>
+    <label style="margin-top:14px">เงื่อนไข (ข้อตกลงในแบบฟอร์ม)</label>
+    <div class="terms">${DISC_TERMS.map((t, i) => `<p><b>${i + 1}.</b> ${esc(t)}</p>`).join("")}<p class="muted">ระเบียบข้อ 4–6: ห้ามยึดถือ/ครอบครองพื้นที่ส่วนกลาง · ห้ามก่อสร้างหรือวางสิ่งของบนพื้นที่ส่วนกลาง · จอดรถภายในรั้วบ้าน ไม่จอดกีดขวางทางเข้า-ออกบ้านผู้อื่น</p></div>
+    <div class="check" style="margin-top:10px"><input type="checkbox" id="dok" /><label for="dok" style="margin:0">ข้าพเจ้าอ่านและยอมรับเงื่อนไขทั้งหมด และยืนยันว่าจะปฏิบัติตามตลอดระยะเวลาที่ได้รับสิทธิ</label></div>
+    <label>ลายเซ็น (เซ็นในกรอบด้วยนิ้ว)</label>
+    <canvas id="sig" class="sigpad"></canvas>
+    <button class="ghost" id="btnSigClear" style="margin-top:6px">ล้างลายเซ็น</button>
     <button id="btnDisc">ยื่นคำขอส่วนลด</button>
   </div>`;
+}
+const DISC_TERMS = [
+  "ชำระค่าส่วนกลางภายในระยะเวลาที่นิติบุคคลกำหนด และปฏิบัติตามข้อ 4, 5 และ 6 ของระเบียบนิติบุคคลฯ ตลอดระยะเวลาที่ได้สิทธิ หากผิดข้อตกลง ยินยอมให้คณะกรรมการยกเลิกสิทธิ์และคืนส่วนลดที่ได้รับตั้งแต่เดือนที่ผิดข้อตกลง",
+  "ยินยอมให้นิติบุคคลประกาศหรือเปิดเผยรายชื่อ/เลขที่บ้าน/ภาพถ่าย เพื่อให้สมาชิกร่วมกันตรวจสอบการปฏิบัติตามระเบียบ",
+  "หากจะยกเลิกสิทธิ์ จะแจ้งคณะกรรมการทันที และยินยอมคืนส่วนลดที่ได้รับตั้งแต่เดือนที่ขอยกเลิก",
+  "ยินยอมปฏิบัติตามประกาศ/ข้อตกลง/มติคณะกรรมการ ทั้งที่มีอยู่และที่จะประกาศในภายหน้า และยอมรับคำวินิจฉัยของคณะกรรมการในกรณีมีข้อโต้แย้ง",
+];
+const TH_MONTH_FULL = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+function formValues() {
+  const o = house()?.data?.owner ?? {};
+  const t = o.title || "";
+  const name = `${t}${t && ["บริษัท", "ห้างหุ้นส่วนจำกัด", "นิติบุคคล"].includes(t) ? " " : ""}${o.first_name || ""}${o.last_name ? ` ${o.last_name}` : ""}`.trim() || o.name || "";
+  const d = new Date(Date.now() + 7 * 3600e3);
+  const date = `${d.getUTCDate()} ${TH_MONTH_FULL[d.getUTCMonth()]} ${d.getUTCFullYear() + 543}`;
+  const hn = String(house()?.house_no || "");
+  return { name, date, house: hn.includes("/") ? hn.slice(hn.indexOf("/") + 1) : hn, houseFull: hn };
 }
 async function openDoc(id, btn) {
   btn.disabled = true;
   try {
     const r = await api("doc", { doc_id: id });
-    const bytes = Uint8Array.from(atob(r.base64), (c) => c.charCodeAt(0));
-    const url = URL.createObjectURL(new Blob([bytes], { type: r.mime }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = r.name;
-    a.target = "_blank";
-    a.click();
+    await showFile(r.base64, r.mime, r.name);
   } catch (err) {
     alert(err.message);
   }
   btn.disabled = false;
 }
+
+// ───── ตัวแสดงไฟล์ในหน้า LIFF ─────
+// LINE in-app browser (iOS/Android) ไม่รองรับการดาวน์โหลดไฟล์ผ่านลิงก์ blob → แสดงไฟล์ในหน้าเอง
+// PDF แสดงด้วย pdf.js (โหลดเมื่อใช้ครั้งแรก) · รูปแสดงด้วย <img> · มีปุ่มบันทึก/แชร์ไฟล์
+// pdf.js 3.11.174 (legacy build) วางไว้ในโฟลเดอร์ LIFF เดียวกัน — ไม่พึ่ง CDN
+const PDFJS = new URL("./", location.href).href;
+let pdfjsReady = null;
+function loadPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  pdfjsReady ??= new Promise((res, rej) => {
+    const sc = document.createElement("script");
+    sc.src = PDFJS + "pdfjs.min.js";
+    sc.onload = () => {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + "pdfjs.worker.min.js";
+      res(window.pdfjsLib);
+    };
+    sc.onerror = () => {
+      pdfjsReady = null;
+      rej(new Error("โหลดตัวแสดง PDF ไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่"));
+    };
+    document.head.appendChild(sc);
+  });
+  return pdfjsReady;
+}
+function viewerStyle() {
+  if (document.getElementById("fvStyle")) return;
+  const st = document.createElement("style");
+  st.id = "fvStyle";
+  st.textContent = `.fv{position:fixed;inset:0;z-index:9999;background:#1b2b3a;display:flex;flex-direction:column}
+.fv-h{display:flex;gap:8px;align-items:center;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));background:#0f1f2e;color:#fff}
+.fv-h .t{flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fv-h button{width:auto;margin:0;padding:6px 14px;font-size:14px}
+.fv-b{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:10px;text-align:center}
+.fv-b canvas,.fv-b img{display:block;max-width:100%;height:auto;margin:0 auto 10px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.fv-b .m{color:#cfd8e1;font-size:14px;padding:30px 10px}`;
+  document.head.appendChild(st);
+}
+async function showFile(base64, mime, name) {
+  viewerStyle();
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  const type = mime || (/\.pdf$/i.test(name) ? "application/pdf" : "image/jpeg");
+  const ov = document.createElement("div");
+  ov.className = "fv";
+  ov.innerHTML = `<div class="fv-h"><div class="t">${esc(name)}</div><button class="ghost" id="fvSave">บันทึก/แชร์</button><button id="fvClose">ปิด</button></div><div class="fv-b" id="fvBody"><div class="m">กำลังเปิดไฟล์…</div></div>`;
+  document.body.appendChild(ov);
+  const prevOverflow = document.body.style.overflow;
+  document.body.style.overflow = "hidden";
+  let url = null;
+  const close = () => {
+    ov.remove();
+    document.body.style.overflow = prevOverflow;
+    if (url) URL.revokeObjectURL(url);
+  };
+  ov.querySelector("#fvClose").onclick = close;
+  ov.querySelector("#fvSave").onclick = async () => {
+    try {
+      const file = new File([bytes], name, { type });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: name });
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === "AbortError") return;
+    }
+    url ??= URL.createObjectURL(new Blob([bytes], { type }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    a.click();
+  };
+  const body = ov.querySelector("#fvBody");
+  try {
+    if (type.startsWith("image/")) {
+      url = URL.createObjectURL(new Blob([bytes], { type }));
+      body.innerHTML = `<img alt="${esc(name)}" src="${url}" />`;
+      return;
+    }
+    const pdfjs = await loadPdfJs();
+    const pdf = await pdfjs.getDocument({ data: bytes.slice() }).promise;
+    body.innerHTML = "";
+    const width = Math.min(body.clientWidth - 20, 900);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    for (let i = 1; i <= pdf.numPages; i++) {
+      if (!ov.isConnected) return;
+      const page = await pdf.getPage(i);
+      const vp1 = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: (width / vp1.width) * dpr });
+      const c = document.createElement("canvas");
+      c.width = Math.floor(vp.width);
+      c.height = Math.floor(vp.height);
+      c.style.width = `${Math.floor(vp.width / dpr)}px`;
+      body.appendChild(c);
+      await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+    }
+  } catch (err) {
+    body.innerHTML = `<div class="m">${esc(err.message || "เปิดไฟล์ไม่สำเร็จ")}<br><br>กด “บันทึก/แชร์” เพื่อเปิดด้วยแอปอื่น</div>`;
+  }
+}
+
 function setupSigPad(c) {
   const dpr = window.devicePixelRatio || 1;
   const w = c.clientWidth, h = c.clientHeight;
@@ -709,80 +1055,116 @@ function stampImage(sig, name, houseNo) {
   o.fillStyle = "#666"; o.font = "26px Sarabun, sans-serif"; o.fillText("ลงนามอิเล็กทรอนิกส์ผ่าน LINE", 450, 382);
   return out.toDataURL("image/png");
 }
-async function signedPdf(sig, name, houseNo) {
-  if (!window.PDFLib)
-    await new Promise((ok, bad) => {
-      const sc = document.createElement("script");
-      sc.src = "pdf-lib.min.js";
-      sc.onload = ok;
-      sc.onerror = () => bad(new Error("โหลดตัวสร้าง PDF ไม่สำเร็จ กรุณาลองใหม่"));
-      document.head.appendChild(sc);
-    });
+async function loadPdfLib() {
+  if (window.PDFLib) return;
+  await new Promise((ok, bad) => {
+    const sc = document.createElement("script");
+    sc.src = "pdf-lib.min.js";
+    sc.onload = ok;
+    sc.onerror = () => bad(new Error("โหลดตัวสร้าง PDF ไม่สำเร็จ กรุณาลองใหม่"));
+    document.head.appendChild(sc);
+  });
+}
+/** ข้อความภาษาไทยเป็นรูป (ตัดปัญหาสระ/วรรณยุกต์ใน PDF) */
+async function textPng(text, size, width, align) {
+  try { await document.fonts.load(`600 ${size * 4}px Sarabun`); } catch { /* ใช้ฟอนต์สำรอง */ }
+  const k = 4;
+  const c = document.createElement("canvas");
+  c.width = Math.ceil(width * k);
+  c.height = Math.ceil(size * 1.6 * k);
+  const g = c.getContext("2d");
+  let fs = size * k;
+  g.font = `600 ${fs}px Sarabun, sans-serif`;
+  while (g.measureText(text).width > c.width && fs > 6 * k) g.font = `600 ${(fs -= k)}px Sarabun, sans-serif`;
+  g.fillStyle = "#1a2a6c";
+  g.textBaseline = "alphabetic";
+  g.textAlign = align === "center" ? "center" : "left";
+  g.fillText(text, align === "center" ? c.width / 2 : 0, size * 1.2 * k);
+  return c.toDataURL("image/png");
+}
+/** แบบฟอร์มที่กรอกชื่อ/บ้านเลขที่/วันที่ (+ ลายเซ็นถ้ามี) — ตำแหน่งช่องจาก me.village.discount_fields */
+async function filledPdf(sig) {
+  await loadPdfLib();
   const res = await fetch(FORM_URL(), { cache: "no-cache" });
   if (!res.ok) throw new Error("โหลดแบบคำขอไม่สำเร็จ");
   const doc = await window.PDFLib.PDFDocument.load(await res.arrayBuffer());
   const pages = doc.getPages();
-  const pos = me.village?.discount_sig ?? { page: 0, x: 330, y: 90, w: 180 };
-  const idx = pos.page > 0 ? Math.min(pos.page, pages.length) - 1 : Math.max(0, pages.length - 1 + pos.page);
-  const png = await doc.embedPng(stampImage(sig, name, houseNo));
-  const hgt = (pos.w * png.height) / png.width;
-  pages[idx].drawImage(png, { x: pos.x, y: pos.y, width: pos.w, height: hgt });
-  doc.setSubject(`คำขอส่วนลดทำตามระเบียบ บ้าน ${houseNo}`);
-  doc.setKeywords([`house:${houseNo}`, `signed:${new Date().toISOString()}`, "LINE e-sign"]);
+  const f = formValues();
+  const F = me.village?.discount_fields;
+  if (F) {
+    const pg = pages[Math.min(Math.max(F.page || 1, 1), pages.length) - 1];
+    for (const h of F.hide ?? []) pg.drawRectangle({ x: h.x, y: h.y, width: h.w, height: h.h, color: { type: "RGB", red: 1, green: 1, blue: 1 } });
+    const put = async (box, text, align) => {
+      if (!box || !text) return;
+      const size = box.size || 13;
+      const img = await doc.embedPng(await textPng(text, size, box.w, align || box.align));
+      pg.drawImage(img, { x: box.x, y: box.y - size * 0.4, width: box.w, height: size * 1.6 });
+    };
+    await put(F.date, f.date);
+    await put(F.name, f.name);
+    await put(F.house, f.house);
+    await put(F.name2, f.name, "center");
+    if (sig && F.sig) {
+      const png = await doc.embedPng(trimSig(sig));
+      const k = Math.min(F.sig.w / png.width, F.sig.h / png.height);
+      pg.drawImage(png, { x: F.sig.x + (F.sig.w - png.width * k) / 2, y: F.sig.y, width: png.width * k, height: png.height * k });
+      const stamp = await doc.embedPng(await textPng(`ลงนามอิเล็กทรอนิกส์ผ่าน LINE · ${f.date} ${new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })} น.`, 7, 220, "center"));
+      pg.drawImage(stamp, { x: F.sig.x + F.sig.w / 2 - 110, y: (F.name2?.y ?? F.sig.y) - 16, width: 220, height: 7 * 1.6 });
+    }
+  } else if (sig) {
+    // แบบฟอร์มชั่วคราว: ประทับลายเซ็น + ชื่อ + บ้านเลขที่ในกรอบ
+    const pos = me.village?.discount_sig ?? { page: 0, x: 330, y: 90, w: 180 };
+    const idx = pos.page > 0 ? Math.min(pos.page, pages.length) - 1 : Math.max(0, pages.length - 1 + pos.page);
+    const png = await doc.embedPng(stampImage(sig, f.name, f.houseFull));
+    pages[idx].drawImage(png, { x: pos.x, y: pos.y, width: pos.w, height: (pos.w * png.height) / png.width });
+  }
+  doc.setSubject(`คำขอส่วนลดทำตามระเบียบ บ้าน ${f.houseFull}`);
+  doc.setKeywords([`house:${f.houseFull}`, `signed:${new Date().toISOString()}`, "LINE e-sign"]);
   doc.setModificationDate(new Date());
-  const bytes = await doc.save();
+  return doc.save();
+}
+function trimSig(sig) {
+  const src = sig.getContext("2d").getImageData(0, 0, sig.width, sig.height);
+  let x0 = sig.width, y0 = sig.height, x1 = 0, y1 = 0;
+  for (let y = 0; y < sig.height; y++) for (let x = 0; x < sig.width; x++) if (src.data[(y * sig.width + x) * 4 + 3] > 0) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const w = Math.max(1, x1 - x0 + 8), h = Math.max(1, y1 - y0 + 8);
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  c.getContext("2d").drawImage(sig, x0 - 4, y0 - 4, w, h, 0, 0, w, h);
+  return c.toDataURL("image/png");
+}
+const toB64 = (bytes) => {
   let bin = "";
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
   return btoa(bin);
-}
+};
 function bindDiscount() {
   bindHouseSelect();
   document.querySelectorAll("button.doc").forEach((b) => (b.onclick = () => openDoc(b.dataset.id, b)));
-  const bf = document.getElementById("btnForm");
-  if (!bf) return;
-  bf.onclick = () => liff.openWindow({ url: FORM_URL(), external: true });
+  const pv = document.getElementById("btnPreview");
+  if (!pv) return;
+  pv.onclick = async (e) => {
+    e.target.disabled = true;
+    try {
+      await showFile(toB64(await filledPdf(null)), "application/pdf", "แบบฟอร์มขอส่วนลด.pdf");
+    } catch (err) {
+      alert(err.message);
+    }
+    e.target.disabled = false;
+  };
   sigDirty = false;
-  discFile = null;
   const clear = setupSigPad(document.getElementById("sig"));
   document.getElementById("btnSigClear").onclick = clear;
-  const mode = () => document.querySelector("input[name=dmode]:checked").value;
-  document.querySelectorAll("input[name=dmode]").forEach((r) => (r.onchange = () => {
-    document.getElementById("mSigned").classList.toggle("hidden", mode() !== "SIGNED");
-    document.getElementById("mUpload").classList.toggle("hidden", mode() !== "UPLOAD");
-  }));
-  document.getElementById("dfile").onchange = async (ev) => {
-    const f = ev.target.files[0];
-    const prev = document.getElementById("dprev");
-    discFile = null;
-    prev.classList.add("hidden");
-    if (!f) return;
-    if (f.type === "application/pdf") {
-      if (f.size > 8 * 1024 * 1024) return alert("ไฟล์ใหญ่เกิน 8 MB");
-      const buf = new Uint8Array(await f.arrayBuffer());
-      let bin = "";
-      for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
-      discFile = { base64: btoa(bin), mime: "application/pdf" };
-    } else {
-      const { dataUrl } = await resizeImage(f);
-      discFile = { base64: dataUrl.split(",")[1], mime: "image/jpeg" };
-      prev.src = dataUrl;
-      prev.classList.remove("hidden");
-    }
-  };
   document.getElementById("btnDisc").onclick = async (e) => {
-    const name = document.getElementById("dname").value.trim();
-    const phone = document.getElementById("dphone").value.trim();
-    if (name.length < 3) return alert("กรอกชื่อ–นามสกุล");
-    if (!/^[0-9+\-\s()]{9,20}$/.test(phone)) return alert("กรอกเบอร์โทรศัพท์");
-    if (!document.getElementById("dok").checked) return alert("กรุณายืนยันข้อความรับรอง");
-    const m = mode();
-    if (m === "SIGNED" && !sigDirty) return alert("กรุณาเซ็นชื่อในกรอบ");
-    if (m === "UPLOAD" && !discFile) return alert("แนบไฟล์แบบคำขอที่เซ็นแล้ว");
+    if (!document.getElementById("dok").checked) return alert("กรุณาติ๊กยอมรับเงื่อนไข");
+    if (!sigDirty) return alert("กรุณาเซ็นชื่อในกรอบ");
     e.target.disabled = true;
     e.target.textContent = "กำลังส่ง…";
     try {
-      const file_base64 = m === "SIGNED" ? await signedPdf(document.getElementById("sig"), name, house().house_no) : discFile.base64;
-      await api("request", { house_id: houseId, kind: "DISCOUNT", detail: `ชื่อ ${name} · โทร ${phone}`, sign_mode: m, file_base64 });
+      const f = formValues();
+      const file_base64 = toB64(await filledPdf(document.getElementById("sig")));
+      const o = house().data.owner;
+      await api("request", { house_id: houseId, kind: "DISCOUNT", detail: `ชื่อ ${f.name} · บ้าน ${f.houseFull}${o.mobile ? ` · โทร ${o.mobile}` : ""}`, sign_mode: "SIGNED", file_base64 });
       setFlash("ok", "ยื่นคำขอส่วนลดแล้ว นิติฯ จะแจ้งผลทาง LINE");
       await load();
       location.hash = "#notices";
@@ -795,17 +1177,22 @@ function bindDiscount() {
 
 // ───────────── router ─────────────
 const VIEWS = {
-  balance: [viewBalance, bindHouseSelect],
+  balance: [viewBalance, bindBalance],
   pay: [viewPay, bindPay],
   receipts: [viewReceipts, bindReceipts],
   notices: [viewNotices, () => {}],
   profile: [viewProfile, bindProfile],
   discount: [viewDiscount, bindDiscount],
+  directory: [viewDirectory, bindDirectory],
 };
 function render() {
   const nav = document.getElementById("nav");
   const v = (location.hash || "#balance").slice(1);
-  if (!me.houses.length || v === "link") {
+  if (v === "directory" && me.staff) {
+    nav.classList.toggle("hidden", !me.houses.length);
+    $app.innerHTML = viewDirectory();
+    bindDirectory();
+  } else if (!me.houses.length || v === "link") {
     nav.classList.toggle("hidden", !me.houses.length);
     $app.innerHTML = viewLink(me.houses.length > 0);
     bindLink();
@@ -842,6 +1229,6 @@ window.addEventListener("hashchange", () => me && render());
     await load();
     render();
   } catch (err) {
-    $app.innerHTML = `<div class="alert err">${esc(err.message || err)}</div><div class="card muted">กรุณาเปิดจากเมนูใน LINE ของนิติฯ</div>`;
+    $app.innerHTML = `${hero("error", `ขอโทษค่ะ เปิดข้อมูลไม่สำเร็จ<br><span class="muted">${esc(err.message || err)}</span>`)}<div class="card muted">กรุณาปิดแล้วเปิดใหม่จากเมนูใน LINE ของนิติฯ</div>`;
   }
 })();
