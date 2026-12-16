@@ -650,10 +650,28 @@ function viewProfile() {
 const TITLES = ["นาย", "นาง", "นางสาว", "ด.ช.", "ด.ญ.", "ดร.", "คุณ", "บริษัท", "ห้างหุ้นส่วนจำกัด", "นิติบุคคล"];
 const pendingProfile = () =>
   (me.requests ?? []).find((r) => r.kind === "PROFILE" && r.house_no === house()?.house_no && ["NEW", "RECEIVED", "IN_APPROVAL"].includes(r.status));
+const joinName = (o) => {
+  const t = o?.title || "";
+  return `${t}${t && ["บริษัท", "ห้างหุ้นส่วนจำกัด", "นิติบุคคล"].includes(t) ? " " : ""}${o?.first_name || ""}${o?.last_name ? ` ${o.last_name}` : ""}`.trim();
+};
+/** ข้อมูลเจ้าของที่จะแสดง: ถ้าเพิ่งส่งแก้ไข (ยังไม่ซิงก์) ใช้ค่าที่กรอกล่าสุด เพื่อให้หน้า LINE จำค่าที่กรอกไว้ */
+function ownerView() {
+  const o = house()?.data?.owner ?? null;
+  const p = pendingProfile();
+  if (!p || p.status !== "NEW" || !p.payload) return o;
+  const v = { ...(o || {}), ...p.payload, pending: true };
+  v.name = joinName(v) || o?.name || "";
+  return v;
+}
+/** การเปลี่ยนชื่อที่ซิงก์แล้วและรอนิติฯ ยืนยัน */
+const nameAwaitingStaff = () => {
+  const p = pendingProfile();
+  return !!p && p.status !== "NEW";
+};
 function ownerCard() {
   const h = house();
   if (!h?.data) return "";
-  const o = h.data.owner;
+  const o = ownerView();
   const pend = pendingProfile();
   const r = (k, v) => `<div class="row" style="border:0"><div class="muted">${k}</div><div style="text-align:right">${esc(v || "-")}</div></div>`;
   const v = (k) => esc(o?.[k] ?? "");
@@ -662,7 +680,7 @@ function ownerCard() {
     ${o ? `${r("ชื่อ", o.name)}${r("โทร", o.mobile)}${r("อีเมล", o.email)}
     ${r("ที่อยู่", o.address || `บ้านเลขที่ ${h.house_no} (ที่อยู่ในโครงการ)`)}
     ${r("เลขประจำตัวผู้เสียภาษี", o.tax_id ? `${o.tax_id}${o.tax_branch ? ` (${o.tax_branch})` : ""}` : "")}` : `<p class="muted">ยังไม่มีข้อมูล หรือยังไม่ได้ยินยอม PDPA · ใบเสร็จจะออกในนามบ้านเลขที่</p>`}
-    ${pend ? `<div class="alert info" style="margin-top:8px">มีการแก้ไขที่รอดำเนินการ${pend.note ? `: ${esc(pend.note)}` : " (นิติฯ จะรับเรื่องในรอบซิงก์ถัดไป)"}</div>` : ""}
+    ${pend ? `<div class="alert info" style="margin-top:8px">${pend.status === "NEW" ? "แสดงข้อมูลที่คุณเพิ่งบันทึก — จะเข้าระบบนิติฯ ในรอบซิงก์ถัดไป" : `มีการแก้ไขที่รอดำเนินการ${pend.note ? `: ${esc(pend.note)}` : ""}`}</div>` : ""}
     <button class="ghost" id="btnPfOpen">${o ? "แก้ไขข้อมูลของฉัน" : "กรอกข้อมูลของฉัน"}</button>
     <div id="pfForm" class="hidden">
       <label>คำนำหน้า</label>
@@ -675,7 +693,7 @@ function ownerCard() {
       <label>เลขประจำตัวผู้เสียภาษี (ไม่บังคับ)</label><input id="pf_tax" value="${esc(String(o?.tax_id ?? "").replace(/-/g, ""))}" inputmode="numeric" maxlength="17" placeholder="13 หลัก (สำหรับใบเสร็จ/ใบกำกับภาษี)" />
       <label>สำนักงานใหญ่ / สาขา (เฉพาะนิติบุคคล)</label><input id="pf_branch" value="${v("tax_branch")}" maxlength="40" placeholder="เช่น สำนักงานใหญ่ / 00001" />
       <div class="check" style="margin-top:10px"><input type="checkbox" id="pf_ok" /><label for="pf_ok" style="margin:0">ยินยอมให้นิติฯ เก็บและใช้ข้อมูลนี้เพื่อติดต่อและออกใบเสร็จ/ใบกำกับภาษี</label></div>
-      <p class="muted">เบอร์โทร อีเมล ที่อยู่ เลขผู้เสียภาษี จะอัปเดตในรอบซิงก์ถัดไป · การเปลี่ยนคำนำหน้า/ชื่อ/นามสกุล นิติฯ จะตรวจสอบและยืนยันก่อน · ระบบบันทึกประวัติการแก้ไขทุกครั้ง</p>
+      <p class="muted">ข้อมูลจะเข้าระบบนิติฯ ในรอบซิงก์ถัดไป · กรอกครั้งแรกมีผลทันทีทุกช่อง · ครั้งต่อไปการเปลี่ยนคำนำหน้า/ชื่อ/นามสกุล นิติฯ จะตรวจสอบก่อน · ระบบบันทึกประวัติการแก้ไขทุกครั้ง</p>
       <button id="btnPfSave">บันทึกข้อมูล</button>
       <button class="ghost" id="btnPfCancel">ยกเลิก</button>
     </div>
@@ -709,11 +727,12 @@ function bindOwnerCard() {
     if (p.mobile && !/^[0-9+\-\s()]{6,30}$/.test(p.mobile)) return alert("เบอร์โทรไม่ถูกต้อง");
     if (p.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) return alert("อีเมลไม่ถูกต้อง");
     if (!p.consent) return alert("กรุณาติ๊กยินยอมให้นิติฯ เก็บข้อมูล");
+    const o0 = house()?.data?.owner;
     e.target.disabled = true;
     try {
       const name = `${p.title}${p.first_name}${p.last_name ? ` ${p.last_name}` : ""}`;
       await api("request", { house_id: houseId, kind: "PROFILE", detail: `แก้ไขข้อมูลเจ้าของ: ${name}`, payload: p });
-      setFlash("ok", "บันทึกแล้ว — เบอร์โทร/อีเมล/ที่อยู่ จะอัปเดตในรอบซิงก์ถัดไป การเปลี่ยนชื่อรอนิติฯ ยืนยัน");
+      setFlash("ok", o0 ? "บันทึกแล้ว — ข้อมูลจะเข้าระบบนิติฯ ในรอบซิงก์ถัดไป (ถ้าเปลี่ยนชื่อ-นามสกุล นิติฯ จะตรวจสอบก่อน)" : "บันทึกแล้ว — น้องจำข้อมูลไว้ให้แล้ว และจะเข้าระบบนิติฯ ในรอบซิงก์ถัดไปค่ะ");
       await load();
       render();
     } catch (err) {
@@ -863,11 +882,12 @@ function viewDiscount() {
   ${(d.history ?? []).length ? `<div class="card"><h2>ประวัติ</h2>${d.history.map((h) => `<div class="row"><div>${esc(h.text)}${h.note ? `<div class="muted">${esc(h.note)}</div>` : ""}</div><div class="muted" style="white-space:nowrap">${h.at ? thDate(h.at) : ""}</div></div>`).join("")}</div>` : ""}`;
   if (!canApply) return status;
   // ต้องมีโปรไฟล์ (คำนำหน้า ชื่อ นามสกุล) ก่อน — ระบบเติมลงแบบฟอร์มให้อัตโนมัติ
-  const o = house()?.data?.owner;
-  if (!o || !o.first_name || !o.last_name || pendingProfile())
+  const o = ownerView();
+  const waitName = nameAwaitingStaff();
+  if (!o || !o.first_name || !o.last_name || waitName)
     return `${status}<div class="card">
-      ${hero("profile", pendingProfile() ? "ข้อมูลโปรไฟล์ที่แก้ไว้ <b>รอนิติฯ อัปเดต</b> อยู่ค่ะ เสร็จแล้วกลับมายื่นคำขอได้เลย" : "ก่อนยื่นคำขอ ช่วย<b>กรอกโปรไฟล์</b> (คำนำหน้า ชื่อ นามสกุล) ก่อนนะคะ น้องจะกรอกแบบฟอร์มให้อัตโนมัติ")}
-      ${pendingProfile() ? "" : `<button onclick="window.__openProfileForm=true;location.hash='#profile'">ไปกรอกโปรไฟล์</button>`}
+      ${hero("profile", waitName ? "การเปลี่ยนชื่อในโปรไฟล์ <b>รอนิติฯ ยืนยัน</b> อยู่ค่ะ ยืนยันแล้วกลับมายื่นคำขอได้เลย" : "ก่อนยื่นคำขอ ช่วย<b>กรอกโปรไฟล์</b> (คำนำหน้า ชื่อ นามสกุล) ก่อนนะคะ น้องจะกรอกแบบฟอร์มให้อัตโนมัติ")}
+      ${waitName ? "" : `<button onclick="window.__openProfileForm=true;location.hash='#profile'">ไปกรอกโปรไฟล์</button>`}
     </div>`;
   const f = formValues();
   return `${status}<div class="card">
@@ -895,9 +915,8 @@ const DISC_TERMS = [
 ];
 const TH_MONTH_FULL = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
 function formValues() {
-  const o = house()?.data?.owner ?? {};
-  const t = o.title || "";
-  const name = `${t}${t && ["บริษัท", "ห้างหุ้นส่วนจำกัด", "นิติบุคคล"].includes(t) ? " " : ""}${o.first_name || ""}${o.last_name ? ` ${o.last_name}` : ""}`.trim() || o.name || "";
+  const o = ownerView() ?? {};
+  const name = joinName(o) || o.name || "";
   const d = new Date(Date.now() + 7 * 3600e3);
   const date = `${d.getUTCDate()} ${TH_MONTH_FULL[d.getUTCMonth()]} ${d.getUTCFullYear() + 543}`;
   const hn = String(house()?.house_no || "");
@@ -1163,7 +1182,7 @@ function bindDiscount() {
     try {
       const f = formValues();
       const file_base64 = toB64(await filledPdf(document.getElementById("sig")));
-      const o = house().data.owner;
+      const o = ownerView() ?? {};
       await api("request", { house_id: houseId, kind: "DISCOUNT", detail: `ชื่อ ${f.name} · บ้าน ${f.houseFull}${o.mobile ? ` · โทร ${o.mobile}` : ""}`, sign_mode: "SIGNED", file_base64 });
       setFlash("ok", "ยื่นคำขอส่วนลดแล้ว นิติฯ จะแจ้งผลทาง LINE");
       await load();
