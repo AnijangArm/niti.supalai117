@@ -169,7 +169,7 @@ function viewLink(extra = false) {
   ${hero("wave", extra ? "ผูกบ้านเพิ่มได้เลยค่ะ" : "สวัสดีค่ะ หนู<b>น้องบ้านจัง</b> กรอกโค้ดจากนิติฯ เพื่อเริ่มใช้งานกันเลย")}
   <div class="card">
     <h2>${extra ? "ผูกบ้านเพิ่ม" : "ผูกบัญชี LINE กับบ้าน"}</h2>
-    <p class="muted">กรอก "โค้ดผูกบัญชี" 8 ตัวที่ได้รับจากนิติฯ (โค้ดมีอายุ 7 วัน)</p>
+    <p class="muted">กรอก "โค้ดผูกบัญชี" 8 ตัว (โค้ดมีอายุ 7 วัน) — ยังไม่มีโค้ด? พิมพ์<b>บ้านเลขที่</b> เช่น 138/25 ในแชต LINE นิติฯ น้องบ้านจังจะส่งโค้ดให้ทันที</p>
     <label>โค้ดผูกบัญชี</label>
     <input id="code" autocomplete="one-time-code" placeholder="เช่น ABCD-EFGH" maxlength="12" style="text-transform:uppercase;letter-spacing:2px;font-size:20px" />
     <div class="check" style="margin-top:12px"><input type="checkbox" id="consent" /><label for="consent" style="margin:0">
@@ -625,7 +625,7 @@ function viewProfile() {
   return `${msg()}
   ${hero("profile", "แต่งตัวให้ข้อมูลเป๊ะๆ กันค่ะ! ข้อมูลนี้ใช้ออก<b>ใบเสร็จ</b>และ<b>แบบฟอร์มขอส่วนลด</b>")}
   <div class="card"><h2>บ้านที่ผูกกับ LINE นี้</h2>
-    ${me.houses.map((x) => `<div class="row"><div>บ้าน ${esc(x.house_no)}${x.is_primary ? ` <span class="badge b-ok">ผู้ติดต่อหลัก</span>` : ""}${x.provisional ? ` <span class="badge b-warn">รอยืนยัน</span>` : ""}</div></div>`).join("")}
+    ${me.houses.map((x) => `<div class="row"><div>บ้าน ${esc(x.house_no)}${x.is_primary ? ` <span class="badge b-ok">เจ้าของบ้าน (ผู้ติดต่อหลัก)</span>` : ""}${x.provisional ? ` <span class="badge b-warn">รอยืนยัน</span>` : ""}</div></div>`).join("")}
     <button class="ghost" onclick="location.hash='#link'">ผูกบ้านเพิ่ม</button>
   </div>
   ${ownerCard()}
@@ -661,6 +661,8 @@ function viewProfile() {
 const TITLES = ["นาย", "นาง", "นางสาว", "ด.ช.", "ด.ญ.", "ดร.", "คุณ", "บริษัท", "ห้างหุ้นส่วนจำกัด", "นิติบุคคล"];
 const pendingProfile = () =>
   (me.requests ?? []).find((r) => r.kind === "PROFILE" && r.house_no === house()?.house_no && ["NEW", "RECEIVED", "IN_APPROVAL"].includes(r.status));
+/** LINE นี้เป็นเจ้าของบ้าน (ผู้ติดต่อหลักของบ้าน) หรือไม่ — เซ็นแบบฟอร์มออนไลน์ได้เฉพาะเจ้าของบ้าน */
+const isOwnerLine = () => !!house()?.is_primary;
 const joinName = (o) => {
   const t = o?.title || "";
   return `${t}${t && ["บริษัท", "ห้างหุ้นส่วนจำกัด", "นิติบุคคล"].includes(t) ? " " : ""}${o?.first_name || ""}${o?.last_name ? ` ${o.last_name}` : ""}`.trim();
@@ -688,6 +690,7 @@ function ownerCard() {
   const v = (k) => esc(o?.[k] ?? "");
   const titleOpts = [...new Set([...(o?.title && !TITLES.includes(o.title) ? [o.title] : []), ...TITLES])];
   return `<div class="card" id="ownerCard"><h2>ข้อมูลเจ้าของ (สำหรับใบเสร็จ) — บ้าน ${esc(h.house_no)}</h2>
+    <p class="warn-red">โปรไฟล์นี้คือโปรไฟล์ของบ้าน — กรุณาระบุข้อมูลของ<b>เจ้าของบ้าน</b>เท่านั้น (ไม่ใช่ผู้เช่า/ผู้ติดต่ออื่น) ข้อมูลนี้ใช้ออกใบเสร็จและเติมในแบบฟอร์มขอส่วนลด</p>
     ${o ? `${r("ชื่อ", o.name)}${r("โทร", o.mobile)}${r("อีเมล", o.email)}
     ${r("ที่อยู่", o.address || `บ้านเลขที่ ${h.house_no} (ที่อยู่ในโครงการ)`)}
     ${r("เลขประจำตัวผู้เสียภาษี", o.tax_id ? `${o.tax_id}${o.tax_branch ? ` (${o.tax_branch})` : ""}` : "")}` : `<p class="muted">ยังไม่มีข้อมูล หรือยังไม่ได้ยินยอม PDPA · ใบเสร็จจะออกในนามบ้านเลขที่</p>`}
@@ -896,12 +899,15 @@ function viewDiscount() {
   // ยื่นได้ 2 แบบ: เซ็นออนไลน์ (ต้องมีโปรไฟล์ — น้องกรอกแบบฟอร์มให้) หรือ พิมพ์แบบฟอร์มไปเซ็นแล้วอัปโหลด (กระดาษ)
   const o = ownerView();
   const waitName = nameAwaitingStaff();
-  const ready = !!(o && o.first_name && o.last_name && !waitName);
+  const isOwner = isOwnerLine();
+  const ready = isOwner && !!(o && o.first_name && o.last_name && !waitName);
+  if (!isOwner) discMode = "upload"; // ผู้ติดต่อคนอื่นของบ้าน → อัปโหลดแบบฟอร์มที่เซ็นเองเท่านั้น
   if (!discMode) discMode = ready ? "sign" : "upload";
   const tabs = `<div class="seg" style="margin:4px 0 12px">
-      <button class="${discMode === "sign" ? "" : "ghost"}" data-dmode="sign">เซ็นออนไลน์</button>
+      <button class="${discMode === "sign" ? "" : "ghost"}" data-dmode="sign" ${isOwner ? "" : "disabled"}>เซ็นออนไลน์</button>
       <button class="${discMode === "upload" ? "" : "ghost"}" data-dmode="upload">พิมพ์ / อัปโหลด</button>
-    </div>`;
+    </div>
+    ${isOwner ? "" : `<p class="warn-red">เซ็นออนไลน์ได้เฉพาะเจ้าของบ้าน (ผู้ติดต่อหลัก) เท่านั้น เพราะระบบเติมชื่อเจ้าของบ้านในแบบฟอร์มให้อัตโนมัติ — ผู้ติดต่ออื่นของบ้านกรุณาพิมพ์แบบฟอร์ม กรอกชื่อของท่าน เซ็น แล้วอัปโหลด</p>`}`;
   const head = `<h2>${d.state === "NONE" ? "ยื่นคำขอส่วนลด" : "ยื่นคำขอใหม่"}</h2>${tabs}`;
   const terms = `<label style="margin-top:14px">เงื่อนไข (ข้อตกลงในแบบฟอร์ม)</label>
     <div class="terms">${DISC_TERMS.map((t, i) => `<p><b>${i + 1}.</b> ${esc(t)}</p>`).join("")}<p class="muted">ระเบียบข้อ 4–6: ห้ามยึดถือ/ครอบครองพื้นที่ส่วนกลาง · ห้ามก่อสร้างหรือวางสิ่งของบนพื้นที่ส่วนกลาง · จอดรถภายในรั้วบ้าน ไม่จอดกีดขวางทางเข้า-ออกบ้านผู้อื่น</p></div>`;
@@ -909,7 +915,7 @@ function viewDiscount() {
     return `${status}<div class="card">
     ${hero("sign", "ชอบแบบกระดาษ? <b>พิมพ์ฟอร์ม</b> กรอกและเซ็นให้ครบ แล้ว<b>ถ่ายรูปหรือสแกน</b>ส่งมาได้เลยค่ะ")}
     ${head}
-    <p><b>1.</b> ดาวน์โหลดแบบฟอร์มไปพิมพ์ ${ready ? "(น้องเติมชื่อ บ้านเลขที่ และวันที่ให้แล้ว)" : "(แบบฟอร์มเปล่า)"} หรือรับแบบฟอร์มได้ที่สำนักงานนิติฯ</p>
+    <p><b>1.</b> ดาวน์โหลดแบบฟอร์มไปพิมพ์ ${ready ? "(น้องเติมชื่อ บ้านเลขที่ และวันที่ให้แล้ว)" : "(แบบฟอร์มเปล่า กรอกชื่อของผู้ยื่นเอง)"} หรือรับแบบฟอร์มได้ที่สำนักงานนิติฯ</p>
     <button class="ghost" id="btnPrintForm">ดาวน์โหลดแบบฟอร์ม (PDF)</button>
     <p class="muted">เปิดแล้วกด "บันทึก/แชร์" เพื่อส่งไปพิมพ์ หรือเก็บไว้ในเครื่อง</p>
     <p style="margin-top:12px"><b>2.</b> กรอกข้อมูลและเซ็นชื่อในแบบฟอร์มให้ครบ (ไม่ต้องแนบสำเนาบัตรประชาชน)</p>
@@ -1202,6 +1208,7 @@ function bindDiscount() {
   const detailText = () => {
     const f = formValues();
     const o = ownerView() ?? {};
+    if (!isOwnerLine()) return `ยื่นโดยผู้ติดต่อของบ้าน (LINE: ${me.user?.name || "-"}) · บ้าน ${f.houseFull} · ชื่อผู้ยื่นตามแบบฟอร์มที่แนบ`;
     return `${f.name ? `ชื่อ ${f.name} · ` : ""}บ้าน ${f.houseFull}${o.mobile ? ` · โทร ${o.mobile}` : ""}`;
   };
   const submit = async (btn, sign_mode, makeFile) => {
@@ -1226,7 +1233,7 @@ function bindDiscount() {
       e.target.disabled = true;
       try {
         const o = ownerView();
-        const filled = o && o.first_name && o.last_name && !nameAwaitingStaff();
+        const filled = isOwnerLine() && o && o.first_name && o.last_name && !nameAwaitingStaff();
         let bytes;
         if (filled) bytes = await filledPdf(null);
         else {
