@@ -182,6 +182,10 @@ function viewLink(extra = false) {
 }
 function bindLink() {
   bindStaffCard();
+  if (window.__prefillCode) {
+    document.getElementById("code").value = window.__prefillCode;
+    window.__prefillCode = null;
+  }
   document.getElementById("btnLink").onclick = async (e) => {
     e.target.disabled = true;
     try {
@@ -1352,13 +1356,17 @@ window.addEventListener("hashchange", () => me && render());
     if (!liff.isInClient() && /\bLine\//i.test(navigator.userAgent) && !sessionStorage.getItem("vo_liff_redirect")) {
       sessionStorage.setItem("vo_liff_redirect", "1");
       const v = new URLSearchParams(location.search).get("v") || (location.hash ? location.hash.slice(1) : "");
-      location.replace(`https://liff.line.me/${CFG.LIFF_ID}${v ? `?v=${encodeURIComponent(v)}` : ""}`);
+      const cd = new URLSearchParams(location.search).get("code");
+      location.replace(`https://liff.line.me/${CFG.LIFF_ID}${v ? `?v=${encodeURIComponent(v)}${cd ? `&code=${encodeURIComponent(cd)}` : ""}` : ""}`);
       return;
     }
     if (!liff.isLoggedIn()) return liff.login({ redirectUri: location.href });
     idToken = liff.getIDToken();
     // Rich menu เปิดด้วย https://liff.line.me/<LIFF_ID>?v=pay|balance|receipts|notices|profile|plan|contact|contacts|discount
     const v = new URLSearchParams(location.search).get("v");
+    // ลิงก์จากการ์ดโค้ดผูกบัญชีในแชต (?v=link&code=XXXX-XXXX) → กรอกโค้ดให้อัตโนมัติ
+    const pc = new URLSearchParams(location.search).get("code");
+    if (pc && /^[A-Za-z0-9-]{4,12}$/.test(pc)) window.__prefillCode = pc.toUpperCase();
     // ปุ่ม "แผนชำระ" ใน Rich menu → หน้าแจ้งชำระ (เลือกแผนตอนจ่าย)
     if (v && !location.hash) location.hash = "#" + (v === "plan" ? "pay" : v === "contact" || v === "contacts" ? "profile" : v);
     if (v === "contact") window.__scrollContact = true;
