@@ -137,7 +137,7 @@ function bindStaffCard() {
 let dirData = null;
 function viewDirectory() {
   if (!me.staff) return `${msg()}<div class="card"><p class="muted">เฉพาะเจ้าหน้าที่/กรรมการนิติฯ ที่ผูก LINE แล้ว</p></div>`;
-  return `${msg()}${hero("directory", "สมุดโทรศัพท์ลูกบ้าน สำหรับงานนิติฯ เท่านั้นนะคะ", true)}<div class="card"><h2>สมุดโทรศัพท์ลูกบ้าน</h2>
+  return `${msg()}${hero("directory", "สมุดโทรศัพท์ลูกบ้าน สำหรับงานนิติฯ เท่านั้นนะครับ", true)}<div class="card"><h2>สมุดโทรศัพท์ลูกบ้าน</h2>
     <div class="muted">ข้อมูลส่วนบุคคล ใช้เพื่องานนิติฯ เท่านั้น · ระบบบันทึกการเปิดดูทุกครั้ง</div>
     <input id="dirQ" placeholder="ค้นหา บ้านเลขที่ / ชื่อ / เบอร์" style="margin-top:8px" />
     <div id="dirList" class="muted" style="margin-top:8px">กำลังโหลด…</div></div>`;
@@ -168,7 +168,7 @@ const REL_TH = { OWNER: "เจ้าของ", RESIDENT: "ผู้พัก�
 // ───────────── views ─────────────
 function viewLink(extra = false) {
   return `${msg()}
-  ${hero("wave", extra ? "ผูกบ้านเพิ่มได้เลยค่ะ" : "สวัสดีค่ะ หนู<b>น้องบ้านจัง</b> กรอกโค้ดจากนิติฯ เพื่อเริ่มใช้งานกันเลย")}
+  ${hero("wave", extra ? "ผูกบ้านเพิ่มได้เลยครับ" : "สวัสดีครับ ผม<b>น้องบ้านจัง</b> กรอกโค้ดจากนิติฯ เพื่อเริ่มใช้งานกันเลย")}
   <div class="card">
     <h2>${extra ? "ผูกบ้านเพิ่ม" : "ผูกบัญชี LINE กับบ้าน"}</h2>
     <p class="muted">กรอก "โค้ดผูกบัญชี" 8 ตัว (โค้ดมีอายุ 7 วัน) — ยังไม่มีโค้ด? พิมพ์<b>บ้านเลขที่</b> เช่น 138/25 ในแชต LINE นิติฯ น้องบ้านจังจะส่งโค้ดให้ทันที</p>
@@ -290,7 +290,7 @@ function viewBalance() {
   const open = d?.open ?? [];
   const owe = Number(d?.outstanding) > 0;
   return `${msg()}
-  ${owe ? hero("balance", `อุ๊ย! บ้าน ${esc(h.house_no)} มียอดค้าง <b>${baht(d.outstanding)} บาท</b> ชำระได้ง่ายๆ ที่ปุ่มแจ้งชำระเลยค่ะ`) : hero("success", d ? "เยี่ยมไปเลย! <b>ไม่มียอดค้าง</b> ขอบคุณที่ชำระตรงเวลานะคะ" : "รอนิติฯ ส่งข้อมูลยอดล่าสุดอยู่นะคะ")}
+  ${owe ? hero("balance", `อุ๊ย! บ้าน ${esc(h.house_no)} มียอดค้าง <b>${baht(d.outstanding)} บาท</b> ชำระได้ง่ายๆ ที่ปุ่มแจ้งชำระเลยครับ`) : hero("success", d ? "เยี่ยมไปเลย! <b>ไม่มียอดค้าง</b> ขอบคุณที่ชำระตรงเวลานะครับ" : "รอนิติฯ ส่งข้อมูลยอดล่าสุดอยู่นะครับ")}
   <div class="card">${houseSelect()}
     ${h.provisional ? `<div class="alert info" style="margin-top:8px">รอนิติฯ ยืนยันการผูกบัญชีในรอบ sync ถัดไป</div>` : ""}
     <div class="muted" style="margin-top:8px">ยอดค้างชำระรวม</div>
@@ -325,7 +325,7 @@ function viewPay() {
   const methods = me.methods ?? [];
   const m6 = openBlocks("M6").length > 0, m12 = openBlocks("M12").length > 0;
   return `${msg()}
-  ${hero("pay", "โอนแล้วแนบสลิปได้เลยค่ะ ถ้ายอดตรง <b>ออกใบเสร็จให้อัตโนมัติ</b> ทันที")}
+  ${hero("pay", "โอนแล้วแนบสลิปได้เลยครับ ถ้ายอดตรง <b>ออกใบเสร็จให้อัตโนมัติ</b> ทันที")}
   <div class="card">${houseSelect()}
     <label>ชำระค่าอะไร</label>
     <div class="radios">
@@ -589,7 +589,7 @@ function viewReceipts() {
   const since = new Date();
   since.setFullYear(since.getFullYear() - 1);
   const rs = (me.receipts ?? []).filter((r) => Number(r.house_id) === houseId && new Date(r.issued_at) >= since).sort((a, b) => (a.issued_at < b.issued_at ? 1 : -1));
-  return `${msg()}${hero("receipts", rs.length ? `ใบเสร็จของบ้านคุณ <b>${rs.length} ใบ</b> กดดูหรือบันทึกได้เลยค่ะ` : "ยังไม่มีใบเสร็จในช่วงนี้ค่ะ")}<div class="card">${houseSelect()}<h2 style="margin-top:10px">ใบเสร็จรับเงิน</h2>
+  return `${msg()}${hero("receipts", rs.length ? `ใบเสร็จของบ้านคุณ <b>${rs.length} ใบ</b> กดดูหรือบันทึกได้เลยครับ` : "ยังไม่มีใบเสร็จในช่วงนี้ครับ")}<div class="card">${houseSelect()}<h2 style="margin-top:10px">ใบเสร็จรับเงิน</h2>
     <div class="muted">ย้อนหลัง 1 ปี (ตั้งแต่ ${thDate(since.toISOString())}) · ใบที่เก่ากว่านี้ติดต่อขอได้ที่นิติฯ</div>
     ${rs.length ? rs.map((r) => `<div class="row"><div>${esc(r.receipt_no)}<div class="muted">${thDate(r.issued_at)} · ${baht(r.amount)} บาท ${r.status === "VOIDED" ? "· ยกเลิกแล้ว" : ""}</div></div><div><button class="ghost dl" data-no="${esc(r.receipt_no)}" style="margin:0;padding:8px 12px;width:auto">PDF</button></div></div>`).join("") : emptyBox("ยังไม่มีใบเสร็จ (ออกให้หลังนิติฯ อนุมัติ)")}
   </div>`;
@@ -613,7 +613,7 @@ function bindReceipts() {
 
 function viewNotices() {
   return `${msg()}
-  ${hero("notices", (me.notices ?? []).length ? `มีข่าวจากนิติฯ <b>${me.notices.length} เรื่อง</b> ค่ะ` : "ยังไม่มีแจ้งเตือนใหม่ค่ะ")}
+  ${hero("notices", (me.notices ?? []).length ? `มีข่าวจากนิติฯ <b>${me.notices.length} เรื่อง</b> ครับ` : "ยังไม่มีแจ้งเตือนใหม่ครับ")}
   <div class="card"><h2>แจ้งเตือน</h2>
     ${(me.notices ?? []).length ? me.notices.map((n) => `<div class="row"><div>${esc(n.body)}<div class="muted">${thDateTime(n.created_at)}</div></div></div>`).join("") : emptyBox("ยังไม่มีแจ้งเตือน")}
   </div>
@@ -625,13 +625,15 @@ function viewNotices() {
   </div>`;
 }
 
-const KIND_TH = { CONTACT: "แก้ข้อมูลติดต่อ / ข้อมูลใบเสร็จ", OWNER: "เปลี่ยนเจ้าของบ้าน", AREA: "แก้ไขพื้นที่", PLAN: "เปลี่ยนแผนชำระ", DISCOUNT: "ขอส่วนลดตามระเบียบ", UNLINK: "ยกเลิกการผูก", OTHER: "อื่น ๆ / ติดต่อนิติฯ", PROFILE: "แก้ไขข้อมูลของฉัน", DEBT_PLAN: "ขอผ่อนชำระหนี้", DEBT_REDUCE: "ขอลดหนี้", SUPPORT: "ติดต่อแอดมิน" };
+const KIND_TH = { CONTACT: "แก้ข้อมูลติดต่อ / ข้อมูลใบเสร็จ", OWNER: "เปลี่ยนเจ้าของบ้าน", AREA: "แก้ไขพื้นที่", PLAN: "เปลี่ยนแผนชำระ", DISCOUNT: "ขอส่วนลดตามระเบียบ", UNLINK: "ยกเลิกการผูก", OTHER: "อื่น ๆ / ติดต่อนิติฯ", PROFILE: "แก้ไขข้อมูลของฉัน", DEBT_PLAN: "ขอผ่อนชำระหนี้", DEBT_REDUCE: "ขอลดหนี้", SUPPORT: "ติดต่อแอดมิน", PHONE: "เพิ่มเบอร์ติดต่อ" };
 function viewProfile() {
   const h = house();
   return `${pageHead("โปรไฟล์", `บ้าน ${esc(h?.house_no)} · ${isOwnerLine() ? "เจ้าของบ้าน" : "ผู้อยู่อาศัย / ผู้ติดต่อ"}`, "profile", "mint")}${msg()}
   <div class="card"><h2>บ้านที่ผูกกับ LINE นี้</h2>
     ${me.houses.map((x) => `<div class="row"><div>บ้าน ${esc(x.house_no)}${x.provisional ? ` <span class="badge b-warn">รอยืนยัน</span>` : ""}</div><div>${x.is_primary ? `<span class="badge b-ok">เจ้าของบ้าน (ผู้ติดต่อหลัก)</span>` : `<span class="badge">ผู้อยู่อาศัย / ผู้ติดต่อ</span>`}</div></div>`).join("")}
     ${me.houses.length > 1 ? `<label>ดูข้อมูลของบ้าน</label>${houseSelect()}` : ""}
+    <div class="row" style="border:0;margin-top:6px"><div class="muted">พื้นที่บ้าน ${esc(h?.house_no)}</div><div><b>${h?.data?.land_area ? `${Number(h.data.land_area).toLocaleString("th-TH", { maximumFractionDigits: 2 })} ตร.วา` : "-"}</b></div></div>
+    <div class="muted">พื้นที่ใช้คำนวณค่าส่วนกลาง · ไม่ตรงโฉนด? <a href="#request" onclick="window.__preKind='AREA'">แจ้งแก้พื้นที่</a></div>
     <button class="ghost" onclick="location.hash='#link'">ผูกบ้านเพิ่ม</button>
   </div>
   ${ownerCard()}
@@ -737,7 +739,7 @@ function bindOwnerCard() {
     try {
       const name = `${p.title}${p.first_name}${p.last_name ? ` ${p.last_name}` : ""}`;
       await api("request", { house_id: houseId, kind: "PROFILE", detail: `แก้ไขข้อมูลเจ้าของ: ${name}`, payload: p });
-      setFlash("ok", o0 ? "บันทึกแล้ว — ข้อมูลจะเข้าระบบนิติฯ ในรอบซิงก์ถัดไป (ถ้าเปลี่ยนชื่อ-นามสกุล นิติฯ จะตรวจสอบก่อน)" : "บันทึกแล้ว — น้องจำข้อมูลไว้ให้แล้ว และจะเข้าระบบนิติฯ ในรอบซิงก์ถัดไปค่ะ");
+      setFlash("ok", o0 ? "บันทึกแล้ว — ข้อมูลจะเข้าระบบนิติฯ ในรอบซิงก์ถัดไป (ถ้าเปลี่ยนชื่อ-นามสกุล นิติฯ จะตรวจสอบก่อน)" : "บันทึกแล้ว — น้องจำข้อมูลไว้ให้แล้ว และจะเข้าระบบนิติฯ ในรอบซิงก์ถัดไปครับ");
       await load();
       render();
     } catch (err) {
@@ -818,7 +820,7 @@ function viewDiscount() {
   const d = discOf();
   const canApply = ["NONE", "REJECTED", "REVOKED", "EXPIRED"].includes(d.state);
   const period = d.from ? `ตั้งแต่ ${thDate(d.from)}${d.to ? ` ถึง ${thDate(d.to)}` : " (ไม่มีกำหนดสิ้นสุด)"}` : "";
-  const status = `${msg()}${hero("discount", ["APPROVED", "APPROVED_FUTURE"].includes(d.state) ? "เย้! บ้านคุณได้<b>ส่วนลดทำตามระเบียบ</b> อย่าลืมชำระตรงเวลานะคะ ไม่งั้นส่วนลดหายนะ" : "ทำตามระเบียบหมู่บ้าน รับ<b>ส่วนลดค่าส่วนกลาง</b>ได้ค่ะ")}<div class="card">${houseSelect()}<h2 style="margin-top:10px">ส่วนลดค่าส่วนกลาง (ปฏิบัติตามระเบียบ)</h2>
+  const status = `${msg()}${hero("discount", ["APPROVED", "APPROVED_FUTURE"].includes(d.state) ? "เย้! บ้านคุณได้<b>ส่วนลดทำตามระเบียบ</b> อย่าลืมชำระตรงเวลานะครับ ไม่งั้นส่วนลดหายนะ" : "ทำตามระเบียบหมู่บ้าน รับ<b>ส่วนลดค่าส่วนกลาง</b>ได้ครับ")}<div class="card">${houseSelect()}<h2 style="margin-top:10px">ส่วนลดค่าส่วนกลาง (ปฏิบัติตามระเบียบ)</h2>
     <div class="row" style="border:0"><div>สถานะ</div><div>${dBadge(d.state)}</div></div>
     ${period ? `<div class="muted">${["PENDING", "RETURNED"].includes(d.state) ? "ช่วงที่ขอ" : "ช่วงที่มีผล"}: ${esc(period)}</div>` : ""}
     ${d.note ? `<div class="alert ${["REJECTED", "REVOKED"].includes(d.state) ? "err" : "info"}" style="margin-top:8px">${["REJECTED", "REVOKED"].includes(d.state) ? "เหตุผล: " : ""}${esc(d.note)}</div>` : ""}
@@ -846,7 +848,7 @@ function viewDiscount() {
     <div class="terms">${DISC_TERMS.map((t, i) => `<p><b>${i + 1}.</b> ${esc(t)}</p>`).join("")}<p class="muted">ระเบียบข้อ 4–6: ห้ามยึดถือ/ครอบครองพื้นที่ส่วนกลาง · ห้ามก่อสร้างหรือวางสิ่งของบนพื้นที่ส่วนกลาง · จอดรถภายในรั้วบ้าน ไม่จอดกีดขวางทางเข้า-ออกบ้านผู้อื่น</p></div>`;
   if (discMode === "upload")
     return `${status}<div class="card">
-    ${hero("sign", "ชอบแบบกระดาษ? <b>พิมพ์ฟอร์ม</b> กรอกและเซ็นให้ครบ แล้ว<b>ถ่ายรูปหรือสแกน</b>ส่งมาได้เลยค่ะ")}
+    ${hero("sign", "ชอบแบบกระดาษ? <b>พิมพ์ฟอร์ม</b> กรอกและเซ็นให้ครบ แล้ว<b>ถ่ายรูปหรือสแกน</b>ส่งมาได้เลยครับ")}
     ${head}
     <p><b>1.</b> ดาวน์โหลดแบบฟอร์มไปพิมพ์ ${ready ? "(น้องเติมชื่อ บ้านเลขที่ และวันที่ให้แล้ว)" : "(แบบฟอร์มเปล่า กรอกชื่อของผู้ยื่นเอง)"} หรือรับแบบฟอร์มได้ที่สำนักงานนิติฯ</p>
     <button class="ghost" id="btnPrintForm">ดาวน์โหลดแบบฟอร์ม (PDF)</button>
@@ -863,12 +865,12 @@ function viewDiscount() {
   if (!ready)
     return `${status}<div class="card">
       ${head}
-      ${hero("profile", waitName ? "การเปลี่ยนชื่อในโปรไฟล์ <b>รอนิติฯ ยืนยัน</b> อยู่ค่ะ ยืนยันแล้วกลับมาเซ็นออนไลน์ได้เลย (หรือใช้แบบพิมพ์ฟอร์ม/อัปโหลดก็ได้)" : "เซ็นออนไลน์ต้อง<b>กรอกโปรไฟล์</b> (คำนำหน้า ชื่อ นามสกุล) ก่อนนะคะ น้องจะกรอกแบบฟอร์มให้อัตโนมัติ")}
+      ${hero("profile", waitName ? "การเปลี่ยนชื่อในโปรไฟล์ <b>รอนิติฯ ยืนยัน</b> อยู่ครับ ยืนยันแล้วกลับมาเซ็นออนไลน์ได้เลย (หรือใช้แบบพิมพ์ฟอร์ม/อัปโหลดก็ได้)" : "เซ็นออนไลน์ต้อง<b>กรอกโปรไฟล์</b> (คำนำหน้า ชื่อ นามสกุล) ก่อนนะครับ น้องจะกรอกแบบฟอร์มให้อัตโนมัติ")}
       ${waitName ? "" : `<button onclick="window.__openProfileForm=true;location.hash='#profile'">ไปกรอกโปรไฟล์</button>`}
     </div>`;
   const f = formValues();
   return `${status}<div class="card">
-    ${hero("sign", "น้องกรอกแบบฟอร์มให้แล้ว! อ่านเงื่อนไข ติ๊กยอมรับ แล้ว<b>เซ็นชื่อ</b>ได้เลยค่ะ")}
+    ${hero("sign", "น้องกรอกแบบฟอร์มให้แล้ว! อ่านเงื่อนไข ติ๊กยอมรับ แล้ว<b>เซ็นชื่อ</b>ได้เลยครับ")}
     ${head}
     <div class="row" style="border:0"><div class="muted">ชื่อผู้ยื่น</div><div><b>${esc(f.name)}</b></div></div>
     <div class="row" style="border:0"><div class="muted">บ้านเลขที่</div><div><b>${esc(house().house_no)}</b></div></div>
@@ -1247,7 +1249,7 @@ const linkOf = (b) => (b.link === "VIEW" && b.view ? `#${b.view}` : b.link === "
 const financeLocked = () => !me?.tester && !!me?.village?.finance_start && todayBkk() < me.village.finance_start;
 function viewFinanceSoon() {
   const d = me.village.finance_start;
-  return `${msg()}${hero("notices", `เมนู <b>ยอดค้างชำระ · แจ้งชำระ · ใบเสร็จ</b><br>เริ่มใช้งาน <b>${esc(thDate(d))}</b> ค่ะ`)}
+  return `${msg()}${hero("notices", `เมนู <b>ยอดค้างชำระ · แจ้งชำระ · ใบเสร็จ</b><br>เริ่มใช้งาน <b>${esc(thDate(d))}</b> ครับ`)}
   <div class="card"><h2>ตอนนี้ใช้งานได้แล้ว</h2>
     <p class="muted">ระหว่างนี้ชำระค่าส่วนกลางตามช่องทางเดิมของนิติฯ ได้ตามปกติ</p>
     <a class="bigcard" href="#discount">${mImg("discount")}<div><b>ส่วนลดค่าส่วนกลาง</b><span>ยื่นคำขอส่วนลดทำตามระเบียบ</span></div><span class="ar">›</span></a>
@@ -1258,6 +1260,15 @@ const testerNote = () => (me.tester && me.village?.finance_start && todayBkk() <
 
 // ── หน้าแรก ──
 let carouselTimer = null;
+/** คำทักทายตามเวลา (เวลาไทย) + ท่าน้องบ้านจัง */
+function greeting() {
+  const h = new Date(Date.now() + 7 * 3600e3).getUTCHours();
+  if (h >= 5 && h < 12) return ["สวัสดียามเช้าครับ", "wave"];
+  if (h >= 12 && h < 16) return ["สวัสดีตอนบ่ายครับ", "wave"];
+  if (h >= 16 && h < 19) return ["สวัสดีตอนเย็นครับ", "wave"];
+  if (h >= 19) return ["สวัสดีตอนค่ำครับ", "sleepy"];
+  return ["สวัสดีครับ<br>ยังไม่นอนอีกหรอ?", "sleepy"];
+}
 function viewHome() {
   const h = house();
   const d = h?.data;
@@ -1268,7 +1279,8 @@ function viewHome() {
   const disc = discOf();
   // ก่อนวันเปิดเมนูการเงิน: ทุกส่วนที่เกี่ยวกับการเงินบนหน้าแรกบอกวันที่ใช้งานได้
   const soon = lock ? `<span class="soon">ใช้งานได้ ${esc(thDate(me.village.finance_start))}</span>` : "";
-  return `${pageHead(`สวัสดีค่ะ<br>บ้าน ${esc(h?.house_no)}`, me.houses.length > 1 ? houseSelect() : "", "wave", "mint")}${msg()}
+  const [hello, pose] = greeting();
+  return `${pageHead(hello, me.houses.length > 1 ? houseSelect() : `บ้าน ${esc(h?.house_no)}`, pose, "mint")}${msg()}
   ${banners.length ? `<div class="carousel" id="car"><div class="slides" id="slides">${banners
     .map((b) => {
       const href = linkOf(b);
@@ -1278,7 +1290,7 @@ function viewHome() {
     .join("")}</div></div><div class="dots" id="dots">${banners.length > 1 ? banners.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("") : ""}</div>` : ""}
   ${lock
     ? `<a class="owe lock" href="#balance">${mImg("notices")}<div><div class="l">เมนูการเงิน (ยอดค้าง · แจ้งชำระ · ใบเสร็จ)</div><div class="a" style="font-size:17px">ใช้งานได้ ${esc(thDate(me.village.finance_start))}</div></div><span class="b">ดูรายละเอียด ›</span></a>`
-    : `<a class="owe" href="${owe > 0 ? "#pay" : "#balance"}">${mImg(owe > 0 ? "balance" : "success")}<div><div class="l">ยอดค้างชำระรวม</div><div class="a">${d ? baht(d.outstanding) : "-"} ฿</div></div><span class="b">${owe > 0 ? "แจ้งชำระ ›" : "ดูยอด ›"}</span></a>`}
+    : `<a class="owe" href="#balance">${mImg(owe > 0 ? "balance" : "success")}<div><div class="l">ยอดค้างชำระรวม</div><div class="a">${d ? baht(d.outstanding) : "-"} ฿</div></div><span class="b">${owe > 0 ? "แจ้งชำระ ›" : "ดูยอด ›"}</span></a>`}
   <div class="tiles">
     <a class="tile" href="#phones">${mImg("phone")}<div><b>เบอร์ติดต่อ</b><span>นิติฯ · รปภ. · ช่าง</span></div></a>
     <a class="tile" href="#balance">${mImg("balance")}<div><b>ยอดค้างชำระ</b>${soon || "<span>รายการ / รายเดือน</span>"}</div></a>
@@ -1352,7 +1364,7 @@ function bindContact() {
   document.getElementById("btnChat").onclick = () => {
     // แชตกับนิติฯ = แชตของ LINE OA เอง → ปิดหน้านี้กลับไปที่ห้องแชต
     if (liff.isInClient()) liff.closeWindow();
-    else alert("เปิดแชตกับ LINE ของนิติฯ ในแอป LINE ได้เลยค่ะ");
+    else alert("เปิดแชตกับ LINE ของนิติฯ ในแอป LINE ได้เลยครับ");
   };
   const bc = document.getElementById("btnContact");
   if (bc) bc.onclick = () => {
@@ -1364,19 +1376,22 @@ function bindContact() {
 function viewInfo() {
   return `${pageHead("ข้อมูลนิติฯ หมู่บ้าน", "คณะกรรมการ และช่องทางติดต่อของแต่ละท่าน", "info", "sky", "#contact")}
   <div class="card" style="text-align:center">${mImg("sleepy")}<h2 style="margin-top:6px">อัปเดตเร็วๆ นี้ โปรดติดตาม</h2>
-    <p class="muted">น้องบ้านจังกำลังรวบรวมรายชื่อคณะกรรมการนิติฯ และช่องทางติดต่อส่วนตัวของแต่ละท่านให้อยู่นะคะ</p></div>`;
+    <p class="muted">น้องบ้านจังกำลังรวบรวมรายชื่อคณะกรรมการนิติฯ และช่องทางติดต่อส่วนตัวของแต่ละท่านให้อยู่นะครับ</p></div>`;
 }
 function viewPhones() {
   const v = me.village ?? {};
-  return `${pageHead("เบอร์ติดต่อ", "มีเรื่องด่วน โทรหาได้เลยค่ะ", "phone", "sky", "#home")}
+  return `${pageHead("เบอร์ติดต่อ", "มีเรื่องด่วน โทรหาได้เลยครับ", "phone", "sky", "#home")}
   ${v.phone ? `<div class="card"><div class="row" style="border:0"><div><b>สำนักงานนิติฯ</b><div class="muted">${esc(v.phone)}</div></div><a class="callbtn" href="tel:${esc(tel(v.phone))}"><img src="${MASCOT("phone")}" alt="" />โทร</a></div></div>` : ""}
-  ${contactsCard() || `<div class="card">${emptyBox("นิติฯ ยังไม่ได้เผยแพร่เบอร์ติดต่อ")}</div>`}`;
+  ${contactsCard() || `<div class="card">${emptyBox("นิติฯ ยังไม่ได้เผยแพร่เบอร์ติดต่อ")}</div>`}
+  <div class="card"><h2>รู้จักช่างหรือร้านดีๆ?</h2><p class="muted">แนะนำเบอร์ให้นิติฯ เพิ่มในสมุดเบอร์ของหมู่บ้านได้ครับ</p>
+    <button onclick="window.__preKind='PHONE';location.hash='#request'">เพิ่มเบอร์ติดต่อ</button></div>`;
 }
-const REQ_KINDS = ["CONTACT", "OWNER", "AREA", "OTHER"];
+const REQ_KINDS = ["CONTACT", "OWNER", "AREA", "PHONE", "OTHER"];
 const HINT = {
   CONTACT: "ระบุเบอร์โทร อีเมล ชื่อ-นามสกุล ที่อยู่ หรือเลขประจำตัวผู้เสียภาษีที่ถูกต้อง นิติฯ จะแก้ไขให้",
   OWNER: "แนบเอกสารกับนิติฯ โดยตรง — เมื่อเปลี่ยนเจ้าของ การผูก LINE เดิมจะถูกยกเลิก",
   AREA: "ระบุพื้นที่ตามโฉนด นิติฯ จะตรวจสอบและขออนุมัติ",
+  PHONE: "ระบุชื่อ/ประเภท (เช่น ช่างแอร์ ร้านน้ำดื่ม) เบอร์โทร และเวลาทำการ — นิติฯ จะตรวจสอบก่อนเพิ่มในสมุดเบอร์ของหมู่บ้าน",
   OTHER: "",
 };
 function viewRequest() {
@@ -1474,11 +1489,11 @@ async function bindSupport() {
   const img = await imageField("supImg", "supPrev");
   document.getElementById("btnSup").onclick = async (e) => {
     const text = document.getElementById("supDetail").value.trim();
-    if (text.length < 3) return alert("เล่ารายละเอียดสั้นๆ ให้แอดมินหน่อยนะคะ");
+    if (text.length < 3) return alert("เล่ารายละเอียดสั้นๆ ให้แอดมินหน่อยนะครับ");
     e.target.disabled = true;
     try {
       await api("request", { house_id: houseId, kind: "SUPPORT", detail: `[${cat[1]}] ${text}`.slice(0, 1000), image_base64: img() || undefined });
-      setFlash("ok", "ส่งถึงแอดมินแล้ว ขอบคุณที่ช่วยแจ้งนะคะ");
+      setFlash("ok", "ส่งถึงแอดมินแล้ว ขอบคุณที่ช่วยแจ้งนะครับ");
       await load();
       render();
     } catch (err) {
@@ -1504,11 +1519,11 @@ function starsCard() {
   const next = LEVELS.find(([min]) => min > st.count);
   return `<div class="card" id="stars"><h2>ดาวสะสม ปี ${st.year + 543}</h2>
     <div class="lvl">${mImg(`lv${st.level}`)}<div><div class="n">${st.count} ดวง · ${esc(st.level_name)}</div>
-      <div class="muted">${next ? `อีก ${next[0] - st.count} ดวง ขึ้นระดับ “${next[1]}”` : "ระดับสูงสุดแล้ว เก่งมากค่ะ!"}${st.streak > 1 ? `<br>ชำระตรงเวลาติดต่อกัน ${st.streak} เดือน` : ""}</div></div></div>
+      <div class="muted">${next ? `อีก ${next[0] - st.count} ดวง ขึ้นระดับ “${next[1]}”` : "ระดับสูงสุดแล้ว เก่งมากครับ!"}${st.streak > 1 ? `<br>ชำระตรงเวลาติดต่อกัน ${st.streak} เดือน` : ""}</div></div></div>
     <div class="stars">${st.months.map((m, i) => `<div class="st">${starSvg(m === "STAR")}${TH_M[i]}<br><span style="font-size:10.5px">${ST_TH[m] ?? ""}</span></div>`).join("")}</div>
     <div class="saved">${Number(st.saved) > 0 ? `ปีนี้บ้านคุณประหยัดไปแล้ว <b>${baht(st.saved)}</b> บาท จากการชำระตรงเวลา` : "ชำระครบภายในวันครบกำหนด รับดาวเดือนละ 1 ดวง และได้ส่วนลดค่าส่วนกลางตามระเบียบ"}</div>
     <div class="ladder">${LEVELS.map(([min, name], i) => `<div class="${st.level >= i ? "on" : ""}">${mImg(`lv${i}`)}<br>${name}<br>${min} ดวง</div>`).join("")}</div>
-    ${financeLocked() ? `<div class="alert info" style="margin-top:10px">เริ่มนับดาวเมื่อเมนูการเงินใช้งานได้ ${esc(thDate(me.village.finance_start))}</div>` : ""}
+    ${financeLocked() ? `<div class="alert info" style="margin-top:10px">เริ่มสะสมดาว ${esc(thDate(me.village.finance_start))} พร้อมวันเปิดเมนูการเงินครับ</div>` : ""}
     <p class="muted" style="margin-top:8px">ดาวนับตามปีปฏิทิน เริ่มนับใหม่ทุก 1 ม.ค. · จ่ายล่วงหน้า 6 เดือน/รายปีทันกำหนด ได้ดาวครบทุกเดือนในงวด</p>
   </div>`;
 }
@@ -1652,10 +1667,10 @@ window.addEventListener("hashchange", () => me && render());
     const pc = new URLSearchParams(location.search).get("code");
     if (pc && /^[A-Za-z0-9-]{4,12}$/.test(pc)) window.__prefillCode = pc.toUpperCase();
     // ปุ่ม "แผนชำระ" ใน Rich menu → หน้าแจ้งชำระ (เลือกแผนตอนจ่าย)
-    if (v && !location.hash) location.hash = "#" + (v === "plan" ? "pay" : v === "contacts" ? "phones" : v);
+    if (v && !location.hash) location.hash = "#" + (v === "plan" || v === "pay" ? "balance" : v === "contacts" ? "phones" : v); // เมนูแจ้งชำระเริ่มที่แท็บ "ยอดค้างชำระ"
     await load();
     render();
   } catch (err) {
-    $app.innerHTML = `${hero("error", `ขอโทษค่ะ เปิดข้อมูลไม่สำเร็จ<br><span class="muted">${esc(err.message || err)}</span>`)}<div class="card muted">กรุณาปิดแล้วเปิดใหม่จากเมนูใน LINE ของนิติฯ</div>`;
+    $app.innerHTML = `${hero("error", `ขอโทษครับ เปิดข้อมูลไม่สำเร็จ<br><span class="muted">${esc(err.message || err)}</span>`)}<div class="card muted">กรุณาปิดแล้วเปิดใหม่จากเมนูใน LINE ของนิติฯ</div>`;
   }
 })();
