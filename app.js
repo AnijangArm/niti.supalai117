@@ -835,6 +835,12 @@ function viewDiscount() {
   const o = ownerView();
   const waitName = nameAwaitingStaff();
   const isOwner = isOwnerLine();
+  // ต้องมีโปรไฟล์บ้าน (ข้อมูลเจ้าของบ้าน) ก่อนยื่นคำขอส่วนลดทุกกรณี — ทั้งเซ็นออนไลน์และอัปโหลด
+  if (!o)
+    return `${status}<div class="card" id="needProfile"><h2>กรอกโปรไฟล์ก่อนยื่นคำขอ</h2>
+      ${hero("profile", isOwner ? "ก่อนยื่นขอส่วนลด กรอก<b>ข้อมูลเจ้าของบ้าน</b>ในโปรไฟล์ก่อนนะครับ ใช้เวลาไม่ถึง 1 นาที" : "บ้านนี้ยังไม่มี<b>ข้อมูลเจ้าของบ้าน</b> ให้เจ้าของบ้าน (ผู้ติดต่อหลัก) กรอกโปรไฟล์ใน LINE ก่อน แล้วจึงยื่นคำขอส่วนลดได้ครับ")}
+      ${isOwner ? `<button onclick="window.__openProfileForm=true;location.hash='#profile'">ไปกรอกโปรไฟล์</button>` : `<button class="ghost" onclick="location.hash='#contact'">ติดต่อนิติฯ</button>`}
+    </div>`;
   const ready = isOwner && !!(o && o.first_name && o.last_name && !waitName);
   if (!isOwner) discMode = "upload"; // ผู้ติดต่อคนอื่นของบ้าน → อัปโหลดแบบฟอร์มที่เซ็นเองเท่านั้น
   if (!discMode) discMode = ready ? "sign" : "upload";
