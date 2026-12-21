@@ -35,7 +35,7 @@ const MONTH_TH = { FULL: "ครบ", PARTIAL: "บางส่วน", OVERDUE:
 const PLAN_TH = { M1: "รายเดือน", M6: "ราย 6 เดือน", M12: "รายปี" };
 // ปุ่มเลือกไฟล์ — หน้าตาเดียวกันทุกหน้า (input จริงซ่อนไว้ กดที่ปุ่ม)
 const filePick = (id, accept, label = "เลือกไฟล์") =>
-  `<div class="filepick"><input type="file" id="${id}" accept="${accept}" class="filepick-input" /><label for="${id}" class="filepick-btn"><img src="mascot-attach.png" alt="" />${esc(label)}</label><span class="filepick-name" data-for="${id}">ยังไม่ได้เลือกไฟล์</span></div>`;
+  `<div class="filepick"><input type="file" id="${id}" accept="${accept}" class="filepick-input" /><label for="${id}" class="filepick-btn"><img src="${MASCOT("attach")}" alt="" />${esc(label)}</label><span class="filepick-name" data-for="${id}">ยังไม่ได้เลือกไฟล์</span></div>`;
 document.addEventListener("change", (e) => {
   const t = e.target;
   if (!(t instanceof HTMLInputElement) || t.type !== "file") return;
@@ -87,11 +87,13 @@ async function load() {
 }
 
 const house = () => me.houses.find((h) => h.house_id === houseId);
-const msg = () => (flash ? `<div class="alert ${flash[0]}">${flash[0] === "ok" ? `<img src="mascot-success.png" alt="" />` : flash[0] === "err" ? `<img src="mascot-error.png" alt="" />` : ""}${esc(flash[1])}</div>` : "");
+const msg = () => (flash ? `<div class="alert ${flash[0]}">${flash[0] === "ok" ? `<img src="${MASCOT("success")}" alt="" />` : flash[0] === "err" ? `<img src="${MASCOT("error")}" alt="" />` : ""}${esc(flash[1])}</div>` : "");
 // ───── น้องบ้านจัง (มาสคอตของหมู่บ้าน) — ท่าทางตามเมนู ─────
-const MASCOT = (pose) => `mascot-${pose}.png`;
+// เวอร์ชันรูป: เปลี่ยนเมื่อเปลี่ยนรูปน้องบ้านจัง เพื่อไม่ให้ LINE ใช้รูปเก่าที่จำไว้ (cache)
+const ASSET_V = "20261221";
+const MASCOT = (pose) => `mascot-${pose}.png?v=${ASSET_V}`;
 const hero = (pose, html, small) => `<div class="hero${small ? " sm" : ""}"><img src="${MASCOT(pose)}" alt="น้องบ้านจัง" /><div class="bubble">${html}</div></div>`;
-const emptyBox = (text) => `<div class="empty"><img src="mascot-empty.png" alt="" /><div>${esc(text)}</div></div>`;
+const emptyBox = (text) => `<div class="empty"><img src="${MASCOT("empty")}" alt="" /><div>${esc(text)}</div></div>`;
 function setFlash(kind, text) {
   flash = [kind, text];
 }
@@ -760,7 +762,7 @@ function contactsCard() {
   return `<div class="card" id="contacts"><h2>เบอร์ติดต่อในหมู่บ้าน</h2>
     ${Object.entries(groups).map(([cat, cs]) => `<div class="cgrp">${esc(cat)}</div>${cs.map((c) => `<div class="row"><div><b>${esc(c.name)}</b>${c.company ? ` <span class="muted">${esc(c.company)}</span>` : ""}
       <div class="muted">${[c.phone, c.phone2].filter(Boolean).map(esc).join(" · ")}${c.line_id ? ` · LINE ${esc(c.line_id)}` : ""}${c.hours ? `<br>${esc(c.hours)}` : ""}${c.note ? `<br>${esc(c.note)}` : ""}</div></div>
-      ${c.phone || c.phone2 ? `<a class="callbtn" href="tel:${esc(tel(c.phone || c.phone2))}"><img src="mascot-phone.png" alt="" />โทร</a>` : ""}</div>`).join("")}`).join("")}
+      ${c.phone || c.phone2 ? `<a class="callbtn" href="tel:${esc(tel(c.phone || c.phone2))}"><img src="${MASCOT("phone")}" alt="" />โทร</a>` : ""}</div>`).join("")}`).join("")}
   </div>`;
 }
 function bindProfile() {
@@ -852,7 +854,7 @@ function viewDiscount() {
     <p style="margin-top:12px"><b>2.</b> กรอกข้อมูลและเซ็นชื่อในแบบฟอร์มให้ครบ (ไม่ต้องแนบสำเนาบัตรประชาชน)</p>
     <p style="margin-top:12px"><b>3.</b> ถ่ายรูปทุกหน้า หรือแนบไฟล์สแกน (PDF) ที่เซ็นแล้ว</p>
     <input type="file" id="dfiles" accept="image/*,application/pdf" multiple class="filepick-input" />
-    <label for="dfiles" class="filepick-btn"><img src="mascot-attach.png" alt="" />เลือกรูป / ไฟล์ PDF</label>
+    <label for="dfiles" class="filepick-btn"><img src="${MASCOT("attach")}" alt="" />เลือกรูป / ไฟล์ PDF</label>
     <div id="dfileList" class="muted" style="margin-top:6px">ยังไม่ได้เลือกไฟล์ (เลือกได้หลายรูป สูงสุด 4 รูป หรือ PDF 1 ไฟล์)</div>
     ${terms}
     <div class="check" style="margin-top:10px"><input type="checkbox" id="dok" /><label for="dok" style="margin:0">ข้าพเจ้ายืนยันว่าเอกสารที่แนบเป็นแบบฟอร์มที่ข้าพเจ้ากรอกและลงนามเอง และยอมรับเงื่อนไขทั้งหมด</label></div>
@@ -1264,6 +1266,8 @@ function viewHome() {
   const owe = Number(d?.outstanding) || 0;
   const st = d?.stars;
   const disc = discOf();
+  // ก่อนวันเปิดเมนูการเงิน: ทุกส่วนที่เกี่ยวกับการเงินบนหน้าแรกบอกวันที่ใช้งานได้
+  const soon = lock ? `<span class="soon">ใช้งานได้ ${esc(thDate(me.village.finance_start))}</span>` : "";
   return `${pageHead(`สวัสดีค่ะ<br>บ้าน ${esc(h?.house_no)}`, me.houses.length > 1 ? houseSelect() : "", "wave", "mint")}${msg()}
   ${banners.length ? `<div class="carousel" id="car"><div class="slides" id="slides">${banners
     .map((b) => {
@@ -1273,15 +1277,15 @@ function viewHome() {
     })
     .join("")}</div></div><div class="dots" id="dots">${banners.length > 1 ? banners.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("") : ""}</div>` : ""}
   ${lock
-    ? `<a class="owe lock" href="#balance">${mImg("notices")}<div><div class="l">เมนูการเงิน</div><div class="a" style="font-size:17px">เริ่มใช้ ${esc(thDate(me.village.finance_start))}</div></div><span class="b">ดูรายละเอียด ›</span></a>`
+    ? `<a class="owe lock" href="#balance">${mImg("notices")}<div><div class="l">เมนูการเงิน (ยอดค้าง · แจ้งชำระ · ใบเสร็จ)</div><div class="a" style="font-size:17px">ใช้งานได้ ${esc(thDate(me.village.finance_start))}</div></div><span class="b">ดูรายละเอียด ›</span></a>`
     : `<a class="owe" href="${owe > 0 ? "#pay" : "#balance"}">${mImg(owe > 0 ? "balance" : "success")}<div><div class="l">ยอดค้างชำระรวม</div><div class="a">${d ? baht(d.outstanding) : "-"} ฿</div></div><span class="b">${owe > 0 ? "แจ้งชำระ ›" : "ดูยอด ›"}</span></a>`}
   <div class="tiles">
     <a class="tile" href="#phones">${mImg("phone")}<div><b>เบอร์ติดต่อ</b><span>นิติฯ · รปภ. · ช่าง</span></div></a>
-    <a class="tile" href="#balance">${mImg("balance")}<div><b>ยอดค้างชำระ</b><span>รายการ / รายเดือน</span></div></a>
-    <a class="tile" href="#receipts">${mImg("receipts")}<div><b>ใบเสร็จ</b><span>ย้อนหลัง 1 ปี</span></div></a>
+    <a class="tile" href="#balance">${mImg("balance")}<div><b>ยอดค้างชำระ</b>${soon || "<span>รายการ / รายเดือน</span>"}</div></a>
+    <a class="tile" href="#receipts">${mImg("receipts")}<div><b>ใบเสร็จ</b>${soon || "<span>ย้อนหลัง 1 ปี</span>"}</div></a>
     <a class="tile" href="#discount">${mImg("discount")}<div><b>ส่วนลด<br>ค่าส่วนกลาง</b><span>${esc(DSTATE[disc.state]?.[0] ?? "")}</span></div></a>
   </div>
-  <a class="bigcard" href="#stars">${mImg(`lv${st?.level ?? 0}`)}<div><b>ดาวสะสมปี ${(st?.year ?? new Date().getFullYear()) + 543}: ${st?.count ?? 0} ดวง</b><span>${esc(st?.level_name ?? "เริ่มสะสมดาว")} · ชำระตรงเวลา รับดาวเดือนละ 1 ดวง</span></div><span class="ar">›</span></a>`;
+  <a class="bigcard" href="#stars">${mImg(`lv${st?.level ?? 0}`)}<div><b>ดาวสะสมปี ${(st?.year ?? new Date().getFullYear()) + 543}: ${st?.count ?? 0} ดวง</b><span>${lock ? `ชำระตรงเวลา รับดาวเดือนละ 1 ดวง · ${soon}` : `${esc(st?.level_name ?? "เริ่มสะสมดาว")} · ชำระตรงเวลา รับดาวเดือนละ 1 ดวง`}</span></div><span class="ar">›</span></a>`;
 }
 function bindHome() {
   bindHouseSelect();
@@ -1365,7 +1369,7 @@ function viewInfo() {
 function viewPhones() {
   const v = me.village ?? {};
   return `${pageHead("เบอร์ติดต่อ", "มีเรื่องด่วน โทรหาได้เลยค่ะ", "phone", "sky", "#home")}
-  ${v.phone ? `<div class="card"><div class="row" style="border:0"><div><b>สำนักงานนิติฯ</b><div class="muted">${esc(v.phone)}</div></div><a class="callbtn" href="tel:${esc(tel(v.phone))}"><img src="mascot-phone.png" alt="" />โทร</a></div></div>` : ""}
+  ${v.phone ? `<div class="card"><div class="row" style="border:0"><div><b>สำนักงานนิติฯ</b><div class="muted">${esc(v.phone)}</div></div><a class="callbtn" href="tel:${esc(tel(v.phone))}"><img src="${MASCOT("phone")}" alt="" />โทร</a></div></div>` : ""}
   ${contactsCard() || `<div class="card">${emptyBox("นิติฯ ยังไม่ได้เผยแพร่เบอร์ติดต่อ")}</div>`}`;
 }
 const REQ_KINDS = ["CONTACT", "OWNER", "AREA", "OTHER"];
@@ -1504,6 +1508,7 @@ function starsCard() {
     <div class="stars">${st.months.map((m, i) => `<div class="st">${starSvg(m === "STAR")}${TH_M[i]}<br><span style="font-size:10.5px">${ST_TH[m] ?? ""}</span></div>`).join("")}</div>
     <div class="saved">${Number(st.saved) > 0 ? `ปีนี้บ้านคุณประหยัดไปแล้ว <b>${baht(st.saved)}</b> บาท จากการชำระตรงเวลา` : "ชำระครบภายในวันครบกำหนด รับดาวเดือนละ 1 ดวง และได้ส่วนลดค่าส่วนกลางตามระเบียบ"}</div>
     <div class="ladder">${LEVELS.map(([min, name], i) => `<div class="${st.level >= i ? "on" : ""}">${mImg(`lv${i}`)}<br>${name}<br>${min} ดวง</div>`).join("")}</div>
+    ${financeLocked() ? `<div class="alert info" style="margin-top:10px">เริ่มนับดาวเมื่อเมนูการเงินใช้งานได้ ${esc(thDate(me.village.finance_start))}</div>` : ""}
     <p class="muted" style="margin-top:8px">ดาวนับตามปีปฏิทิน เริ่มนับใหม่ทุก 1 ม.ค. · จ่ายล่วงหน้า 6 เดือน/รายปีทันกำหนด ได้ดาวครบทุกเดือนในงวด</p>
   </div>`;
 }
