@@ -1070,21 +1070,43 @@ async function loadPdfLib() {
   });
 }
 /** ข้อความภาษาไทยเป็นรูป (ตัดปัญหาสระ/วรรณยุกต์ใน PDF) */
-async function textPng(text, size, width, align) {
+const FORM_FONT = `Sarabun, "Noto Sans Thai", "Leelawadee UI", Thonburi, Tahoma, sans-serif`;
+/**
+ * ข้อความ → PNG สำหรับวางบน PDF · วัดความกว้างจากพิกเซลที่วาดจริง (มือถือแต่ละรุ่นใช้ฟอนต์ไทยต่างกัน
+ * และ measureText ของบางเครื่องคืนค่าน้อยกว่าจริง → ข้อความถูกตัด) แล้วย่อทั้งภาพให้พอดีช่อง
+ * คืน { png, w, h, s } หน่วย pt · s = อัตราย่อ (1 = ขนาดเต็ม)
+ */
+async function textPng(text, size, width) {
   try { await document.fonts.load(`600 ${size * 4}px Sarabun`); } catch { /* ใช้ฟอนต์สำรอง */ }
-  const k = 4;
+  const k = 4, px = size * k, H = Math.ceil(size * 1.6 * k);
+  const font = `600 ${px}px ${FORM_FONT}`;
+  const probe = document.createElement("canvas").getContext("2d");
+  probe.font = font;
+  const pad = px;
   const c = document.createElement("canvas");
-  c.width = Math.ceil(width * k);
-  c.height = Math.ceil(size * 1.6 * k);
+  // กว้างพอเสมอ: ไม่น้อยกว่า 1 em ต่อตัวอักษร (ไทยกว้างจริงราว 0.5–0.6 em) ไม่ว่า measureText จะคืนค่าเท่าไร
+  c.width = Math.ceil(Math.max(probe.measureText(text).width * 2, [...text].length * px) + pad * 2);
+  c.height = H;
   const g = c.getContext("2d");
-  let fs = size * k;
-  g.font = `600 ${fs}px Sarabun, sans-serif`;
-  while (g.measureText(text).width > c.width && fs > 6 * k) g.font = `600 ${(fs -= k)}px Sarabun, sans-serif`;
+  g.font = font;
   g.fillStyle = "#1a2a6c";
   g.textBaseline = "alphabetic";
-  g.textAlign = align === "center" ? "center" : "left";
-  g.fillText(text, align === "center" ? c.width / 2 : 0, size * 1.2 * k);
-  return c.toDataURL("image/png");
+  g.textAlign = "left";
+  g.fillText(text, pad, size * 1.2 * k);
+  // หาขอบซ้าย/ขวาของหมึกจริง
+  const d = g.getImageData(0, 0, c.width, H).data;
+  let x0 = c.width, x1 = -1;
+  for (let x = 0; x < c.width; x++) {
+    for (let y = 0; y < H; y++) if (d[(y * c.width + x) * 4 + 3] > 8) { if (x < x0) x0 = x; x1 = x; break; }
+  }
+  if (x1 < 0) { x0 = 0; x1 = 1; }
+  x0 = Math.max(0, x0 - 2); x1 = Math.min(c.width - 1, x1 + 2);
+  const o = document.createElement("canvas");
+  o.width = x1 - x0 + 1; o.height = H;
+  o.getContext("2d").drawImage(c, x0, 0, o.width, H, 0, 0, o.width, H);
+  const natural = o.width / k;
+  const sc = Math.min(1, width / natural);
+  return { png: o.toDataURL("image/png"), w: natural * sc, h: size * 1.6 * sc, s: sc };
 }
 /** แบบฟอร์มที่กรอกชื่อ/บ้านเลขที่/วันที่ (+ ลายเซ็นถ้ามี) — ตำแหน่งช่องจาก me.village.discount_fields */
 async function filledPdf(sig) {
@@ -1101,8 +1123,10 @@ async function filledPdf(sig) {
     const put = async (box, text, align) => {
       if (!box || !text) return;
       const size = box.size || 13;
-      const img = await doc.embedPng(await textPng(text, size, box.w, align || box.align));
-      pg.drawImage(img, { x: box.x, y: box.y - size * 0.4, width: box.w, height: size * 1.6 });
+      const t = await textPng(text, size, box.w);
+      const img = await doc.embedPng(t.png);
+      const x = (align || box.align) === "center" ? box.x + (box.w - t.w) / 2 : box.x;
+      pg.drawImage(img, { x, y: box.y - size * 0.4 * t.s, width: t.w, height: t.h });
     };
     await put(F.date, f.date);
     await put(F.name, f.name);
@@ -1112,8 +1136,10 @@ async function filledPdf(sig) {
       const png = await doc.embedPng(trimSig(sig));
       const k = Math.min(F.sig.w / png.width, F.sig.h / png.height);
       pg.drawImage(png, { x: F.sig.x + (F.sig.w - png.width * k) / 2, y: F.sig.y, width: png.width * k, height: png.height * k });
-      const stamp = await doc.embedPng(await textPng(`ลงนามอิเล็กทรอนิกส์ผ่าน LINE · ${f.date} ${new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })} น.`, 7, 220, "center"));
-      pg.drawImage(stamp, { x: F.sig.x + F.sig.w / 2 - 110, y: (F.name2?.y ?? F.sig.y) - 16, width: 220, height: 7 * 1.6 });
+      const st = await textPng(`ลงนามอิเล็กทรอนิกส์ผ่าน LINE · ${f.date} ${new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })} น.`, 7, 240);
+      const stamp = await doc.embedPng(st.png);
+      const cx = F.name2 ? F.name2.x + F.name2.w / 2 : F.sig.x + F.sig.w / 2;
+      pg.drawImage(stamp, { x: cx - st.w / 2, y: (F.name2?.y ?? F.sig.y) - 16, width: st.w, height: st.h });
     }
   } else if (sig) {
     // แบบฟอร์มชั่วคราว: ประทับลายเซ็น + ชื่อ + บ้านเลขที่ในกรอบ
