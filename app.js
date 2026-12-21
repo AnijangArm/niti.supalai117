@@ -1303,7 +1303,7 @@ function viewHome() {
     <a class="tile" href="#receipts">${mImg("receipts")}<div><b>ใบเสร็จ</b>${soon || "<span>ย้อนหลัง 1 ปี</span>"}</div></a>
     <a class="tile" href="#discount">${mImg("discount")}<div><b>ส่วนลด<br>ค่าส่วนกลาง</b><span>${esc(DSTATE[disc.state]?.[0] ?? "")}</span></div></a>
   </div>
-  <a class="bigcard" href="#stars">${mImg(`lv${st?.level ?? 0}`)}<div><b>ดาวสะสมปี ${(st?.year ?? new Date().getFullYear()) + 543}: ${st?.count ?? 0} ดวง</b><span>${lock ? `ชำระตรงเวลา รับดาวเดือนละ 1 ดวง · ${soon}` : `${esc(st?.level_name ?? "เริ่มสะสมดาว")} · ชำระตรงเวลา รับดาวเดือนละ 1 ดวง`}</span></div><span class="ar">›</span></a>`;
+  <a class="bigcard" href="#stars">${mImg(`lv${st?.level ?? 0}`)}<div><b>ดาวสะสมปี ${starYear(st) + 543}: ${st?.count ?? 0} ดวง</b><span>${lock ? `ชำระตรงเวลา รับดาวเดือนละ 1 ดวง · ${soon}` : `${esc(st?.level_name ?? "เริ่มสะสมดาว")} · ชำระตรงเวลา รับดาวเดือนละ 1 ดวง`}</span></div><span class="ar">›</span></a>`;
 }
 function bindHome() {
   bindHouseSelect();
@@ -1519,11 +1519,17 @@ const LEVELS = [
 ];
 const starSvg = (on) =>
   `<svg viewBox="0 0 24 24"><path d="M12 2.6l2.85 6.05 6.6.8-4.86 4.57 1.26 6.55L12 17.3l-5.85 3.27 1.26-6.55L2.55 9.45l6.6-.8z" fill="${on ? "#f6c945" : "#e8eee9"}" stroke="${on ? "#e0a800" : "#d6dfd9"}" stroke-width="1.1" stroke-linejoin="round"/></svg>`;
+/** ปีของดาวสะสม: ก่อนวันเปิดเมนูการเงิน = ปีที่เริ่มสะสม (เช่น 2570) · หลังจากนั้น = ปีปัจจุบันตามข้อมูลจากโปรแกรม */
+const starYear = (st) => {
+  const fs = me?.village?.finance_start;
+  if (fs && todayBkk() < fs) return Number(fs.slice(0, 4));
+  return st?.year ?? Number(todayBkk().slice(0, 4));
+};
 const ST_TH = { STAR: "ได้ดาว", MISS: "ไม่ทัน", WAIT: "รอชำระ", NONE: "-" };
 function starsCard() {
-  const st = house()?.data?.stars ?? { year: new Date().getFullYear(), count: 0, months: Array(12).fill("NONE"), streak: 0, saved: "0.00", level: 0, level_name: "เริ่มสะสมดาว" };
+  const st = house()?.data?.stars ?? { year: starYear(null), count: 0, months: Array(12).fill("NONE"), streak: 0, saved: "0.00", level: 0, level_name: "เริ่มสะสมดาว" };
   const next = LEVELS.find(([min]) => min > st.count);
-  return `<div class="card" id="stars"><h2>ดาวสะสม ปี ${st.year + 543}</h2>
+  return `<div class="card" id="stars"><h2>ดาวสะสม ปี ${starYear(st) + 543}</h2>
     <div class="lvl">${mImg(`lv${st.level}`)}<div><div class="n">${st.count} ดวง · ${esc(st.level_name)}</div>
       <div class="muted">${next ? `อีก ${next[0] - st.count} ดวง ขึ้นระดับ “${next[1]}”` : "ระดับสูงสุดแล้ว เก่งมากครับ!"}${st.streak > 1 ? `<br>ชำระตรงเวลาติดต่อกัน ${st.streak} เดือน` : ""}</div></div></div>
     <div class="stars">${st.months.map((m, i) => `<div class="st">${starSvg(m === "STAR")}${TH_M[i]}<br><span style="font-size:10.5px">${ST_TH[m] ?? ""}</span></div>`).join("")}</div>
