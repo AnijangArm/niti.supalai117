@@ -57,6 +57,14 @@
     input:focus, select:focus, textarea:focus { outline:none; border-color:var(--leaf); box-shadow:0 0 0 3px #e3f4ea; }
     button { font:inherit; font-family:'Mali'; font-weight:700; border:0; border-radius:16px; padding:12px; width:100%; background:var(--teal); color:#fff; margin-top:12px; box-shadow:0 3px 0 #1f5c42; }
     button:active { transform:translateY(2px); box-shadow:0 1px 0 #1f5c42; }
+    .step h2 { display:flex; align-items:center; gap:8px; }
+    .stepno { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:50%; background:var(--teal); color:#fff; font-size:16px; flex:none; }
+    .step.dim { opacity:.5; }
+    .step.dim .stepno { background:#9bb8a8; }
+    .vq { margin-top:14px; padding:12px; border-radius:16px; background:var(--sky); }
+    .vq-head { font-weight:700; color:var(--navy); }
+    .vq-q { margin:8px 0; font-size:17px; }
+    .vq-wrong { color:var(--danger); font-weight:700; margin-bottom:6px; }
     button.ghost { background:#fff; color:var(--teal); border:1.5px solid #cfe3d6; box-shadow:0 2px 0 #e3ece6; }
     button.danger { background:#fff; color:var(--danger); border:1px solid #f3c3bd; box-shadow:none; }
     button:disabled { opacity:.5; }
@@ -172,6 +180,6 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <script src="qrcode.min.js"></script>
   <script src="config.js"></script>
-  <script type="module" src="app.js?v=20261227"></script>
+  <script type="module" src="app.js?v=20261228"></script>
 </body>
 </html>

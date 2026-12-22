@@ -167,31 +167,125 @@ const REL_TH = { OWNER: "เจ้าของ", RESIDENT: "ผู้พัก�
 
 // ───────────── views ─────────────
 function viewLink(extra = false) {
+  const auto = me.village?.auto_code !== false;
+  const pre = !!window.__prefillCode; // เปิดจากปุ่ม "ผูกบัญชีเลย" ในการ์ดโค้ด → มีโค้ดแล้ว ข้ามขั้นที่ 1
   return `${msg()}
-  ${hero("wave", extra ? "ผูกบ้านเพิ่มได้เลยครับ" : "สวัสดีครับ ผม<b>น้องบ้านจัง</b> กรอกโค้ดจากนิติฯ เพื่อเริ่มใช้งานกันเลย")}
-  <div class="card">
-    <h2>${extra ? "ผูกบ้านเพิ่ม" : "ผูกบัญชี LINE กับบ้าน"}</h2>
-    <p class="muted">กรอก "โค้ดผูกบัญชี" 8 ตัว (โค้ดมีอายุ 7 วัน) — ยังไม่มีโค้ด? พิมพ์<b>บ้านเลขที่</b> เช่น 138/25 ในแชต LINE นิติฯ น้องบ้านจังจะส่งโค้ดให้ทันที</p>
+  ${hero("wave", extra ? "ผูกบ้านเพิ่มได้เลยครับ ขอโค้ดของบ้านหลังใหม่ได้ด้านล่าง" : "สวัสดีครับ ผม<b>น้องบ้านจัง</b> ผูกบัญชีแค่ 2 ขั้นตอนเท่านั้นครับ")}
+  <div class="card step${pre ? " hidden" : ""}" id="step1">
+    <h2><span class="stepno">1</span>${auto ? "กรอกบ้านเลขที่เพื่อขอโค้ด" : "ขอโค้ดผูกบัญชี"}</h2>
+    ${
+      auto
+        ? `<p class="muted">น้องบ้านจังจะออก "โค้ดผูกบัญชี" ให้ทันทีครับ</p>
+    <input id="houseNo" placeholder="เช่น 138/25" maxlength="20" autocomplete="off" style="font-size:20px" />
+    <button id="btnCode">ขอโค้ด</button>
+    <div id="vqBox" class="vq hidden">
+      <div id="vqWrong" class="vq-wrong hidden">คำตอบยังไม่ถูกต้องครับ ลองข้อใหม่นะครับ</div>
+      <div class="vq-head">บ้านนี้ได้รับการผูกไลน์แล้ว กรุณายืนยันตัวตนเพื่อผูกไลน์เพิ่มครับ</div>
+      <div id="vqQ" class="vq-q"></div>
+      <input id="vqAns" placeholder="พิมพ์คำตอบ" maxlength="100" autocomplete="off" />
+      <button id="btnVq">ตอบ</button>
+      <p class="muted" id="vqLeft"></p>
+    </div>
+    <div id="codeMsg"></div>`
+        : `<p class="muted">พิมพ์<b>บ้านเลขที่</b> เช่น 138/25 ในแชต LINE นิติฯ เจ้าหน้าที่จะส่งโค้ดให้ในเวลาทำการครับ</p>
+    <button class="ghost" onclick="liff.closeWindow()">กลับไปที่แชต</button>`
+    }
+  </div>
+  <div class="card step${pre ? "" : " dim"}" id="step2">
+    <h2><span class="stepno">2</span>${extra ? "ผูกบ้านเพิ่ม" : "ผูกบัญชี LINE กับบ้าน"}</h2>
     <label>โค้ดผูกบัญชี</label>
     <input id="code" autocomplete="one-time-code" placeholder="เช่น ABCD-EFGH" maxlength="12" style="text-transform:uppercase;letter-spacing:2px;font-size:20px" />
     <div class="check" style="margin-top:12px"><input type="checkbox" id="consent" /><label for="consent" style="margin:0">
       ยินยอมให้นิติบุคคลเก็บ LINE user ID และชื่อที่แสดงใน LINE เพื่อแจ้งยอด รับแจ้งชำระ และส่งใบเสร็จ
       ข้อมูลสลิปเก็บไม่เกิน 2 ปี (ยกเว้นกรณีมีข้อพิพาท) ยกเลิกการผูกได้ทุกเมื่อที่เมนูโปรไฟล์</label></div>
     <button id="btnLink">ผูกบัญชี</button>
-    ${extra ? `<button class="ghost" onclick="location.hash='#profile'">กลับ</button>` : ""}
+    ${pre ? "" : `<p class="muted" id="haveCode">มีโค้ดจากนิติฯ แล้ว? <a href="#" id="lnkHaveCode">กรอกที่นี่</a></p>`}
   </div>
+  ${extra ? `<button class="ghost" onclick="location.hash='#profile'">กลับ</button>` : ""}
   ${staffCard()}`;
 }
+/** ผลขอโค้ด/ตอบคำถาม (จาก Apps Script) → ข้อความในหน้า */
+const CODE_MSG = {
+  off: () => "เจ้าหน้าที่จะส่งโค้ดให้ทางแชต LINE นิติฯ ในเวลาทำการครับ",
+  need_house: () => "กรอกบ้านเลขที่ก่อนครับ เช่น 138/25",
+  not_found: (r) => `ไม่พบบ้านเลขที่ ${esc(r.house_no)} ครับ ตรวจสอบอีกครั้ง เช่น 138/25`,
+  mine: (r) => `บัญชีนี้ผูกกับบ้าน ${esc(r.house_no)} ไว้แล้วครับ`,
+  full: (r) => `บ้าน ${esc(r.house_no)} ผูก LINE ครบ ${r.max} บัญชีแล้วครับ หากต้องการเปลี่ยนผู้ผูก กรุณาติดต่อนิติฯ`,
+  verify_off: (r) => `บ้าน ${esc(r.house_no)} มีผู้ผูก LINE แล้วครับ ผู้ติดต่อเพิ่มเติมขอโค้ดจากนิติฯ ทางแชตได้เลย`,
+  no_data: (r) => `บ้าน ${esc(r.house_no)} มีผู้ผูก LINE แล้ว แต่ยังไม่มีข้อมูลสำหรับยืนยันตัวตน กรุณาติดต่อนิติฯ ทางแชตครับ`,
+  locked: (r) => `ยืนยันตัวตนไม่สำเร็จครบ 3 ครั้ง ระงับการขอโค้ดบ้าน ${esc(r.house_no)} ไว้ 24 ชั่วโมงครับ หากอยู่บ้านนี้จริง กรุณาติดต่อนิติฯ ทางแชต`,
+  limit: () => "ขอโค้ดครบ 3 ครั้งแล้ววันนี้ครับ ลองใหม่พรุ่งนี้ หรือติดต่อนิติฯ ทางแชต",
+  expired: () => "คำถามหมดเวลาแล้วครับ กด \"ขอโค้ด\" อีกครั้ง",
+};
 function bindLink() {
   bindStaffCard();
+  const code = document.getElementById("code");
+  const step2 = document.getElementById("step2");
+  const ready = (focus) => {
+    step2.classList.remove("dim");
+    document.getElementById("haveCode")?.classList.add("hidden");
+    if (focus) step2.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   if (window.__prefillCode) {
-    document.getElementById("code").value = window.__prefillCode;
+    code.value = window.__prefillCode;
     window.__prefillCode = null;
+  }
+  const have = document.getElementById("lnkHaveCode");
+  if (have)
+    have.onclick = (e) => {
+      e.preventDefault();
+      ready(true);
+      code.focus();
+    };
+  code.oninput = () => code.value.trim() && ready(false);
+  const box = document.getElementById("codeMsg");
+  const vq = document.getElementById("vqBox");
+  const show = (r) => {
+    box.innerHTML = "";
+    vq?.classList.add("hidden");
+    if (!r) return;
+    if (r.t === "code") {
+      code.value = r.code;
+      box.innerHTML = `<div class="alert ok">ได้โค้ดบ้าน ${esc(r.house_no)} แล้วครับ${r.verified ? " · ยืนยันตัวตนเรียบร้อย คุณจะผูกเป็นผู้ติดต่อเพิ่มเติม" : ""}<br />ติ๊กยินยอม แล้วกด "ผูกบัญชี" ในขั้นที่ 2 ได้เลยครับ</div>`;
+      ready(true);
+      return;
+    }
+    if (r.t === "ask") {
+      vq.classList.remove("hidden");
+      document.getElementById("vqWrong").classList.toggle("hidden", !r.wrong);
+      document.getElementById("vqQ").innerHTML = esc(r.question).replace(/\n/g, "<br />");
+      document.getElementById("vqLeft").textContent = `ตอบภายใน 10 นาที · ตอบได้อีก ${r.left} ครั้ง`;
+      const a = document.getElementById("vqAns");
+      a.value = "";
+      a.focus();
+      return;
+    }
+    const t = CODE_MSG[r.t];
+    box.innerHTML = `<div class="alert ${r.t === "mine" ? "ok" : "err"}">${t ? t(r) : "ขอโค้ดไม่สำเร็จ กรุณาลองใหม่ครับ"}</div>${r.t === "mine" ? `<button class="ghost" onclick="location.hash='#home'">ไปหน้าแรก</button>` : ""}`;
+  };
+  const run = async (btn, action, body) => {
+    btn.disabled = true;
+    try {
+      show((await api(action, body)).result);
+    } catch (err) {
+      box.innerHTML = `<div class="alert err">${esc(err.message)}</div>`;
+    }
+    btn.disabled = false;
+  };
+  const btnCode = document.getElementById("btnCode");
+  if (btnCode) {
+    const hn = document.getElementById("houseNo");
+    btnCode.onclick = () => run(btnCode, "autocode", { house_no: hn.value });
+    hn.onkeydown = (e) => e.key === "Enter" && btnCode.click();
+    const btnVq = document.getElementById("btnVq");
+    const ans = document.getElementById("vqAns");
+    btnVq.onclick = () => (ans.value.trim() ? run(btnVq, "verify", { answer: ans.value }) : ans.focus());
+    ans.onkeydown = (e) => e.key === "Enter" && btnVq.click();
   }
   document.getElementById("btnLink").onclick = async (e) => {
     e.target.disabled = true;
     try {
-      const r = await api("link", { code: document.getElementById("code").value, consent: document.getElementById("consent").checked });
+      const r = await api("link", { code: code.value, consent: document.getElementById("consent").checked });
       setFlash("ok", r.already ? `บัญชีนี้ผูกกับบ้าน ${r.house_no} อยู่แล้ว` : `ผูกกับบ้าน ${r.house_no} แล้ว (นิติฯ จะยืนยันในรอบ sync ถัดไป)`);
       await load();
       location.hash = "#home";
