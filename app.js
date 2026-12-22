@@ -1463,10 +1463,10 @@ function viewHome() {
     ? `<a class="owe lock" href="#balance">${mImg("notices")}<div><div class="l">เมนูการเงิน (ยอดค้าง · แจ้งชำระ · ใบเสร็จ)</div><div class="a" style="font-size:17px">ใช้งานได้ ${esc(thDate(me.village.finance_start))}</div></div><span class="b">ดูรายละเอียด ›</span></a>`
     : `<a class="owe" href="#balance">${mImg(owe > 0 ? "balance" : "success")}<div><div class="l">ยอดค้างชำระรวม</div><div class="a">${d ? baht(d.outstanding) : "-"} ฿</div></div><span class="b">${owe > 0 ? "แจ้งชำระ ›" : "ดูยอด ›"}</span></a>`}
   <div class="tiles">
-    <a class="tile" href="#phones">${mImg("phone")}<div><b>เบอร์ติดต่อ</b><span>นิติฯ · รปภ. · ช่าง</span></div></a>
-    <a class="tile" href="#balance">${mImg("balance")}<div><b>ยอดค้างชำระ</b>${soon || "<span>รายการ / รายเดือน</span>"}</div></a>
     <a class="tile" href="#receipts">${mImg("receipts")}<div><b>ใบเสร็จ</b>${soon || "<span>ย้อนหลัง 1 ปี</span>"}</div></a>
     <a class="tile" href="#discount">${mImg("discount")}<div><b>ส่วนลด<br>ค่าส่วนกลาง</b><span>${esc(DSTATE[disc.state]?.[0] ?? "")}</span></div></a>
+    <a class="tile" href="#phones">${mImg("phone")}<div><b>เบอร์ติดต่อ</b><span>นิติฯ · รปภ. · ช่าง</span></div></a>
+    <a class="tile" href="#request">${mImg("request")}<div><b>ส่งคำขอ<br>ถึงนิติฯ</b><span>แก้ข้อมูล · เรื่องอื่น ๆ</span></div></a>
   </div>
   <a class="bigcard" href="#stars">${mImg(`lv${st?.level ?? 0}`)}<div><b>ดาวสะสมปี ${starYear(st) + 543}: ${st?.count ?? 0} ดวง</b><span>${lock ? `ชำระตรงเวลา รับดาวเดือนละ 1 ดวง · ${soon}` : `${esc(st?.level_name ?? "เริ่มสะสมดาว")} · ชำระตรงเวลา รับดาวเดือนละ 1 ดวง`}</span></div><span class="ar">›</span></a>`;
 }
