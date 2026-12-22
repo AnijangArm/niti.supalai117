@@ -1487,7 +1487,9 @@ function bindHome() {
   };
   const restart = () => {
     clearInterval(carouselTimer);
-    carouselTimer = setInterval(() => go(i + 1), 30000); // สลับแบนเนอร์ทุก 30 วินาที
+    // สลับแบนเนอร์ตามเวลาที่นิติฯ ตั้งในโปรแกรม (5–120 วินาที · ค่าเริ่มต้น 30)
+    const sec = Number(me.village?.banner_seconds);
+    carouselTimer = setInterval(() => go(i + 1), (sec >= 5 && sec <= 120 ? sec : 30) * 1000);
   };
   let x0 = null;
   car.addEventListener("touchstart", (e) => (x0 = e.touches[0].clientX), { passive: true });
