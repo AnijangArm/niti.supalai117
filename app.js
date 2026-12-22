@@ -625,7 +625,7 @@ function viewNotices() {
   </div>`;
 }
 
-const KIND_TH = { CONTACT: "แก้ข้อมูลติดต่อ / ข้อมูลใบเสร็จ", OWNER: "เปลี่ยนเจ้าของบ้าน", AREA: "แก้ไขพื้นที่", PLAN: "เปลี่ยนแผนชำระ", DISCOUNT: "ขอส่วนลดตามระเบียบ", UNLINK: "ยกเลิกการผูก", OTHER: "อื่น ๆ / ติดต่อนิติฯ", PROFILE: "แก้ไขข้อมูลของฉัน", DEBT_PLAN: "ขอผ่อนชำระหนี้", DEBT_REDUCE: "ขอลดหนี้", SUPPORT: "ติดต่อแอดมิน", PHONE: "เพิ่มเบอร์ติดต่อ" };
+const KIND_TH = { CONTACT: "แก้ข้อมูลติดต่อ / ข้อมูลใบเสร็จ", OWNER: "เปลี่ยนเจ้าของบ้าน", AREA: "แก้ไขพื้นที่", PLAN: "เปลี่ยนแผนชำระ", DISCOUNT: "ขอส่วนลดตามระเบียบ", UNLINK: "ยกเลิกการผูก", OTHER: "อื่น ๆ / ติดต่อนิติฯ", PROFILE: "แก้ไขข้อมูลของฉัน", DEBT_PLAN: "ขอผ่อนชำระหนี้", DEBT_REDUCE: "ขอลดหนี้", SUPPORT: "ติดต่อแอดมิน", PHONE: "เพิ่มเบอร์ติดต่อ", SOI: "แก้ไขเลขที่ซอย" };
 function viewProfile() {
   const h = house();
   return `${pageHead("โปรไฟล์", `บ้าน ${esc(h?.house_no)} · ${isOwnerLine() ? "เจ้าของบ้าน" : "ผู้อยู่อาศัย / ผู้ติดต่อ"}`, "profile", "mint")}${msg()}
@@ -634,6 +634,8 @@ function viewProfile() {
     ${me.houses.length > 1 ? `<label>ดูข้อมูลของบ้าน</label>${houseSelect()}` : ""}
     <div class="row" style="border:0;margin-top:6px"><div class="muted">พื้นที่บ้าน ${esc(h?.house_no)}</div><div><b>${h?.data?.land_area ? `${Number(h.data.land_area).toLocaleString("th-TH", { maximumFractionDigits: 2 })} ตร.วา` : "-"}</b></div></div>
     <div class="muted">พื้นที่ใช้คำนวณค่าส่วนกลาง · ไม่ตรงโฉนด? <a href="#request" onclick="window.__preKind='AREA'">แจ้งแก้พื้นที่</a></div>
+    <div class="row" style="border:0;margin-top:6px"><div class="muted">ซอย</div><div><b>${h?.data?.soi ? `ซอย ${esc(h.data.soi)}` : "-"}</b></div></div>
+    <div class="muted">ซอยไม่ถูกต้อง? <a href="#request" onclick="window.__preKind='SOI'">แจ้งแก้ซอย</a></div>
     <button class="ghost" onclick="location.hash='#link'">ผูกบ้านเพิ่ม</button>
   </div>
   ${ownerCard()}
@@ -1418,11 +1420,12 @@ function viewPhones() {
   <div class="card"><h2>รู้จักช่างหรือร้านดีๆ?</h2><p class="muted">แนะนำเบอร์ให้นิติฯ เพิ่มในสมุดเบอร์ของหมู่บ้านได้ครับ</p>
     <button onclick="window.__preKind='PHONE';location.hash='#request'">เพิ่มเบอร์ติดต่อ</button></div>`;
 }
-const REQ_KINDS = ["CONTACT", "OWNER", "AREA", "PHONE", "OTHER"];
+const REQ_KINDS = ["CONTACT", "OWNER", "AREA", "SOI", "PHONE", "OTHER"];
 const HINT = {
   CONTACT: "ระบุเบอร์โทร อีเมล ชื่อ-นามสกุล ที่อยู่ หรือเลขประจำตัวผู้เสียภาษีที่ถูกต้อง นิติฯ จะแก้ไขให้",
   OWNER: "แนบเอกสารกับนิติฯ โดยตรง — เมื่อเปลี่ยนเจ้าของ การผูก LINE เดิมจะถูกยกเลิก",
   AREA: "ระบุพื้นที่ตามโฉนด นิติฯ จะตรวจสอบและขออนุมัติ",
+  SOI: "เลือกซอยที่ถูกต้อง นิติฯ จะตรวจสอบและแก้ไขให้ครับ",
   PHONE: "ระบุชื่อ/ประเภท (เช่น ช่างแอร์ ร้านน้ำดื่ม) เบอร์โทร และเวลาทำการ — นิติฯ จะตรวจสอบก่อนเพิ่มในสมุดเบอร์ของหมู่บ้าน",
   OTHER: "",
 };
@@ -1433,7 +1436,12 @@ function viewRequest() {
     <label>เรื่อง</label>
     <select id="kind">${REQ_KINDS.map((k) => `<option value="${k}">${KIND_TH[k]}</option>`).join("")}</select>
     <p class="muted" id="kindHint"></p>
-    <label>รายละเอียด</label><textarea id="detail" rows="4"></textarea>
+    <div id="soiBox" class="hidden">
+      <label>ซอยที่ถูกต้อง</label>
+      <select id="soiSel"><option value="">— เลือกซอย —</option>${(me.village?.soi_list ?? []).map((x) => `<option value="${esc(x)}">ซอย ${esc(x)}</option>`).join("")}</select>
+      <p class="muted">ปัจจุบันในระบบ: ${house()?.data?.soi ? `ซอย ${esc(house().data.soi)}` : "ยังไม่ระบุ"}</p>
+    </div>
+    <label id="detailLbl">รายละเอียด</label><textarea id="detail" rows="4"></textarea>
     <label>รูปภาพประกอบ (ไม่บังคับ)</label>
     ${filePick("reqImg", "image/*", "เลือกรูปภาพ")}
     <img id="reqPrev" class="preview hidden" alt="รูปแนบ" />
@@ -1467,14 +1475,27 @@ async function bindRequest() {
   if (window.__preKind && REQ_KINDS.includes(window.__preKind)) k.value = window.__preKind;
   if (window.__preDetail && !det.value) det.value = window.__preDetail;
   window.__preKind = window.__preDetail = null;
-  const hint = () => (document.getElementById("kindHint").textContent = HINT[k.value] ?? "");
+  const soiSel = document.getElementById("soiSel");
+  const hint = () => {
+    document.getElementById("kindHint").textContent = HINT[k.value] ?? "";
+    const isSoi = k.value === "SOI";
+    document.getElementById("soiBox").classList.toggle("hidden", !isSoi);
+    document.getElementById("detailLbl").textContent = isSoi ? "หมายเหตุ (ไม่บังคับ)" : "รายละเอียด";
+  };
   k.onchange = hint;
   hint();
   const img = await imageField("reqImg", "reqPrev");
   document.getElementById("btnReq").onclick = async (e) => {
     e.target.disabled = true;
     try {
-      await api("request", { house_id: houseId, kind: k.value, detail: det.value, image_base64: img() || undefined });
+      let detail = det.value;
+      let payload;
+      if (k.value === "SOI") {
+        if (!soiSel.value) throw new Error("เลือกซอยที่ถูกต้องก่อนครับ");
+        payload = { soi: soiSel.value };
+        detail = `ขอแก้ไขเป็นซอย ${soiSel.value}${det.value.trim() ? ` · ${det.value.trim()}` : ""}`;
+      }
+      await api("request", { house_id: houseId, kind: k.value, detail, payload, image_base64: img() || undefined });
       setFlash("ok", "ส่งคำขอแล้ว นิติฯ จะแจ้งผลทาง LINE");
       await load();
       render();
