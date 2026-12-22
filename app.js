@@ -1,4 +1,6 @@
-import { parseSlipText, parseSlipQr, mergeSlip } from "./slip-parse.js";
+// เลขเวอร์ชันที่ตัวโหลด (index.html) ส่งมา — ใช้โหลดไฟล์ลูกให้เป็นฉบับเดียวกัน ไม่ใช้ของเก่าที่มือถือจำไว้
+const APP_V = new URL(import.meta.url).searchParams.get("v") || String(Date.now());
+const { parseSlipText, parseSlipQr, mergeSlip } = await import(`./slip-parse.js?v=${encodeURIComponent(APP_V)}`);
 
 const CFG = window.VO_CONFIG;
 const $app = document.getElementById("app");
@@ -92,6 +94,39 @@ const msg = () => (flash ? `<div class="alert ${flash[0]}">${flash[0] === "ok" ?
 // เวอร์ชันรูป: เปลี่ยนเมื่อเปลี่ยนรูปน้องบ้านจัง เพื่อไม่ให้ LINE ใช้รูปเก่าที่จำไว้ (cache)
 const ASSET_V = "20261221";
 const MASCOT = (pose) => `mascot-${pose}.png?v=${ASSET_V}`;
+
+// ───── โครงหน้า (ส่วนหัว + เมนูล่าง) — สร้างที่นี่ เพื่อให้ index.html เป็นตัวโหลดที่ไม่ต้องแก้อีก ─────
+(function shell() {
+  // index.html ฉบับเก่าที่มือถือยังจำไว้ (มี CSS ในตัว ไม่มี style.css) → เติม style.css ให้
+  if (!document.querySelector('link[href^="style.css"]')) {
+    const l = document.createElement("link");
+    l.rel = "stylesheet";
+    l.href = `style.css?v=${encodeURIComponent(APP_V)}`;
+    document.head.appendChild(l);
+  }
+  const app = document.getElementById("app");
+  if (!document.querySelector("body > header"))
+    app.insertAdjacentHTML(
+      "beforebegin",
+      `<header>
+    <div class="ava"><img src="${MASCOT("wave")}" alt="น้องบ้านจัง" /></div>
+    <div class="hd"><div class="t" id="village">นิติบุคคลหมู่บ้าน</div><div class="s" id="asof">กำลังโหลด…</div></div>
+    <a class="bell hidden" id="bell" href="#notices" aria-label="แจ้งเตือน"><img src="${MASCOT("bell")}" alt="" /><span class="bd hidden" id="bellCount">0</span></a>
+  </header>`,
+    );
+  if (!document.getElementById("nav"))
+    app.insertAdjacentHTML(
+      "afterend",
+      `<nav id="nav" class="hidden">
+    <a href="#home" data-v="home"><img src="${MASCOT("home")}" alt="" />หน้าแรก</a>
+    <a href="#contact" data-v="contact"><img src="${MASCOT("contact")}" alt="" />ติดต่อนิติฯ</a>
+    <a href="#balance" data-v="pay" class="fab"><span class="c"><img src="${MASCOT("pay")}" alt="" /></span>แจ้งชำระ</a>
+    <a href="#support" data-v="support"><img src="${MASCOT("admin")}" alt="" />ติดต่อแอดมิน</a>
+    <a href="#profile" data-v="profile"><img src="${MASCOT("profile")}" alt="" />โปรไฟล์</a>
+  </nav>`,
+    );
+  if (app.querySelector(".boot")) app.innerHTML = `<div class="loadbox"><img src="${MASCOT("loading")}" alt="" /><div>น้องบ้านจังกำลังเปิดข้อมูลให้…</div></div>`;
+})();
 const hero = (pose, html, small) => `<div class="hero${small ? " sm" : ""}"><img src="${MASCOT(pose)}" alt="น้องบ้านจัง" /><div class="bubble">${html}</div></div>`;
 const emptyBox = (text) => `<div class="empty"><img src="${MASCOT("empty")}" alt="" /><div>${esc(text)}</div></div>`;
 function setFlash(kind, text) {
