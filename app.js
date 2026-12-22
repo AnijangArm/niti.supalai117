@@ -719,7 +719,7 @@ function viewReceipts() {
   since.setFullYear(since.getFullYear() - 1);
   const rs = (me.receipts ?? []).filter((r) => Number(r.house_id) === houseId && new Date(r.issued_at) >= since).sort((a, b) => (a.issued_at < b.issued_at ? 1 : -1));
   return `${msg()}${hero("receipts", rs.length ? `ใบเสร็จของบ้านคุณ <b>${rs.length} ใบ</b> กดดูหรือบันทึกได้เลยครับ` : "ยังไม่มีใบเสร็จในช่วงนี้ครับ")}<div class="card">${houseSelect()}<h2 style="margin-top:10px">ใบเสร็จรับเงิน</h2>
-    <div class="muted">ย้อนหลัง 1 ปี (ตั้งแต่ ${thDate(since.toISOString())}) · ใบที่เก่ากว่านี้ติดต่อขอได้ที่นิติฯ</div>
+    <div class="muted">ย้อนหลัง 1 ปี (ตั้งแต่ ${thDate(since.toISOString())})</div>
     ${rs.length ? rs.map((r) => `<div class="row"><div>${esc(r.receipt_no)}<div class="muted">${thDate(r.issued_at)} · ${baht(r.amount)} บาท ${r.status === "VOIDED" ? "· ยกเลิกแล้ว" : ""}</div></div><div><button class="ghost dl" data-no="${esc(r.receipt_no)}" style="margin:0;padding:8px 12px;width:auto">PDF</button></div></div>`).join("") : emptyBox("ยังไม่มีใบเสร็จ (ออกให้หลังนิติฯ อนุมัติ)")}
   </div>`;
 }
