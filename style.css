@@ -150,3 +150,10 @@ input.locked { background:#f1f5f2; font-weight:700; } .radio { display:flex; gap
 @keyframes fall { to { transform:translateY(110vh) rotate(540deg); } } @keyframes pop { from { transform:scale(.7); opacity:0; } to { transform:scale(1); opacity:1; } }
 main a:not([class]) { color:var(--teal); font-weight:600; }
 .detail { white-space:pre-wrap; line-height:1.6; font-size:15.5px; }
+
+/* เซ็นออนไลน์: เน้นให้อ่านแบบฟอร์ม PDF ให้ครบก่อนเซ็น */
+.read-first { margin-top:12px; padding:12px; border-radius:16px; background:#fff4e0; border:2px solid #f0b54a; color:#7a4a00; font-size:14px; }
+.read-first b { display:block; font-size:16px; margin-bottom:4px; }
+.read-first button { margin-top:10px; }
+.read-first #readState { margin-top:6px; text-align:center; }
+.read-first #readState.ok { color:var(--teal); font-weight:700; }

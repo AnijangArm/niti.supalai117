@@ -987,10 +987,10 @@ function viewDiscount() {
     return `${status}<div class="card">
     ${hero("sign", "ชอบแบบกระดาษ? <b>พิมพ์ฟอร์ม</b> กรอกและเซ็นให้ครบ แล้ว<b>ถ่ายรูปหรือสแกน</b>ส่งมาได้เลยครับ")}
     ${head}
-    <p><b>1.</b> ดาวน์โหลดแบบฟอร์มไปพิมพ์ ${ready ? "(น้องเติมชื่อ บ้านเลขที่ และวันที่ให้แล้ว)" : "(แบบฟอร์มเปล่า กรอกชื่อของผู้ยื่นเอง)"} หรือรับแบบฟอร์มได้ที่สำนักงานนิติฯ</p>
+    <p><b>1.</b> ดาวน์โหลดแบบฟอร์มไปพิมพ์ หรือรับแบบฟอร์มได้ที่สำนักงานนิติฯ</p>
     <button class="ghost" id="btnPrintForm">ดาวน์โหลดแบบฟอร์ม (PDF)</button>
     <p class="muted">เปิดแล้วกด "บันทึก/แชร์" เพื่อส่งไปพิมพ์ หรือเก็บไว้ในเครื่อง</p>
-    <p style="margin-top:12px"><b>2.</b> กรอกข้อมูลและเซ็นชื่อในแบบฟอร์มให้ครบ (ไม่ต้องแนบสำเนาบัตรประชาชน)</p>
+    <p style="margin-top:12px"><b>2.</b> กรอกข้อมูลและเซ็นชื่อในแบบฟอร์มให้ครบ</p>
     <p style="margin-top:12px"><b>3.</b> ถ่ายรูปทุกหน้า หรือแนบไฟล์สแกน (PDF) ที่เซ็นแล้ว</p>
     <input type="file" id="dfiles" accept="image/*,application/pdf" multiple class="filepick-input" />
     <label for="dfiles" class="filepick-btn"><img src="${MASCOT("attach")}" alt="" />เลือกรูป / ไฟล์ PDF</label>
@@ -1007,15 +1007,20 @@ function viewDiscount() {
     </div>`;
   const f = formValues();
   return `${status}<div class="card">
-    ${hero("sign", "น้องกรอกแบบฟอร์มให้แล้ว! อ่านเงื่อนไข ติ๊กยอมรับ แล้ว<b>เซ็นชื่อ</b>ได้เลยครับ")}
+    ${hero("sign", "น้องกรอกแบบฟอร์มให้แล้วครับ <b>เปิดอ่านแบบฟอร์ม PDF ให้ครบทุกหน้า</b>ก่อน แล้วค่อยเซ็นชื่อนะครับ")}
     ${head}
     <div class="row" style="border:0"><div class="muted">ชื่อผู้ยื่น</div><div><b>${esc(f.name)}</b></div></div>
     <div class="row" style="border:0"><div class="muted">บ้านเลขที่</div><div><b>${esc(house().house_no)}</b></div></div>
     <div class="row" style="border:0"><div class="muted">วันที่</div><div><b>${esc(f.date)}</b></div></div>
     <p class="muted">ข้อมูลไม่ถูกต้อง? แก้ได้ที่หน้าโปรไฟล์</p>
-    <button class="ghost" id="btnPreview">ดูแบบฟอร์มที่กรอกแล้ว (PDF)</button>
+    <div class="read-first">
+      <b>⚠️ กรุณาอ่านแบบฟอร์มให้ครบถ้วนก่อนเซ็น</b>
+      <div>ลายเซ็นของท่านจะถูกใส่ลงในแบบฟอร์มนี้ และมีผลเท่ากับการเซ็นบนกระดาษ กดปุ่มด้านล่างเพื่อเปิดอ่านแบบฟอร์ม (PDF) ทุกหน้าก่อนนะครับ</div>
+      <button id="btnPreview">📄 เปิดอ่านแบบฟอร์ม (PDF) ก่อนเซ็น</button>
+      <div class="muted" id="readState">ยังไม่ได้เปิดอ่านแบบฟอร์ม</div>
+    </div>
     ${terms}
-    <div class="check" style="margin-top:10px"><input type="checkbox" id="dok" /><label for="dok" style="margin:0">ข้าพเจ้าอ่านและยอมรับเงื่อนไขทั้งหมด และยืนยันว่าจะปฏิบัติตามตลอดระยะเวลาที่ได้รับสิทธิ</label></div>
+    <div class="check" style="margin-top:10px"><input type="checkbox" id="dok" /><label for="dok" style="margin:0">ข้าพเจ้าได้<b>อ่านแบบฟอร์ม (PDF) ครบถ้วนแล้ว</b> ยอมรับเงื่อนไขทั้งหมด และยืนยันว่าจะปฏิบัติตามตลอดระยะเวลาที่ได้รับสิทธิ</label></div>
     <label>ลายเซ็น (เซ็นในกรอบด้วยนิ้ว)</label>
     <canvas id="sig" class="sigpad"></canvas>
     <button class="ghost" id="btnSigClear" style="margin-top:6px">ล้างลายเซ็น</button>
@@ -1330,15 +1335,10 @@ function bindDiscount() {
     pf.onclick = async (e) => {
       e.target.disabled = true;
       try {
-        const o = ownerView();
-        const filled = isOwnerLine() && o && o.first_name && o.last_name && !nameAwaitingStaff();
-        let bytes;
-        if (filled) bytes = await filledPdf(null);
-        else {
-          const res = await fetch(FORM_URL(), { cache: "no-cache" });
-          if (!res.ok) throw new Error("โหลดแบบฟอร์มไม่สำเร็จ");
-          bytes = new Uint8Array(await res.arrayBuffer());
-        }
+        // แบบพิมพ์/อัปโหลด = แบบฟอร์มเปล่าเสมอ (ไม่เติมชื่อ บ้านเลขที่ วันที่) — รองรับผู้เช่ายื่นแทนเจ้าของบ้าน
+        const res = await fetch(FORM_URL(), { cache: "no-cache" });
+        if (!res.ok) throw new Error("โหลดแบบฟอร์มไม่สำเร็จ");
+        const bytes = new Uint8Array(await res.arrayBuffer());
         await showFile(toB64(bytes), "application/pdf", `แบบฟอร์มขอส่วนลด-${house().house_no.replace(/\//g, "-")}.pdf`);
       } catch (err) {
         alert(err.message);
@@ -1366,10 +1366,17 @@ function bindDiscount() {
   // ── เซ็นออนไลน์ ──
   const pv = document.getElementById("btnPreview");
   if (!pv) return;
+  let readPdf = false;
   pv.onclick = async (e) => {
     e.target.disabled = true;
     try {
       await showFile(toB64(await filledPdf(null)), "application/pdf", "แบบฟอร์มขอส่วนลด.pdf");
+      readPdf = true;
+      const st = document.getElementById("readState");
+      if (st) {
+        st.textContent = "✓ เปิดอ่านแบบฟอร์มแล้ว";
+        st.classList.add("ok");
+      }
     } catch (err) {
       alert(err.message);
     }
@@ -1379,7 +1386,8 @@ function bindDiscount() {
   const clear = setupSigPad(document.getElementById("sig"));
   document.getElementById("btnSigClear").onclick = clear;
   document.getElementById("btnDisc").onclick = async (e) => {
-    if (!document.getElementById("dok").checked) return alert("กรุณาติ๊กยอมรับเงื่อนไข");
+    if (!readPdf) return alert("กรุณากด \"เปิดอ่านแบบฟอร์ม (PDF) ก่อนเซ็น\" และอ่านให้ครบทุกหน้าก่อนยื่นคำขอครับ");
+    if (!document.getElementById("dok").checked) return alert("กรุณาติ๊กยืนยันว่าอ่านแบบฟอร์มครบถ้วนและยอมรับเงื่อนไข");
     if (!sigDirty) return alert("กรุณาเซ็นชื่อในกรอบ");
     await submit(e.target, "SIGNED", () => filledPdf(document.getElementById("sig")));
   };
