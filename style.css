@@ -157,3 +157,7 @@ main a:not([class]) { color:var(--teal); font-weight:600; }
 .read-first button { margin-top:10px; }
 .read-first #readState { margin-top:6px; text-align:center; }
 .read-first #readState.ok { color:var(--teal); font-weight:700; }
+
+/* 2 ช่องเคียงกัน (เช่น วันเริ่ม/วันเสร็จ) */
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.grid2 input { width:100%; box-sizing:border-box; }

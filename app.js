@@ -754,7 +754,7 @@ function viewNotices() {
   </div>`;
 }
 
-const KIND_TH = { CONTACT: "แก้ข้อมูลติดต่อ / ข้อมูลใบเสร็จ", OWNER: "เปลี่ยนเจ้าของบ้าน", AREA: "แก้ไขพื้นที่", PLAN: "เปลี่ยนแผนชำระ", DISCOUNT: "ขอส่วนลดตามระเบียบ", UNLINK: "ยกเลิกการผูก", OTHER: "อื่น ๆ / ติดต่อนิติฯ", PROFILE: "แก้ไขข้อมูลของฉัน", DEBT_PLAN: "ขอผ่อนชำระหนี้", DEBT_REDUCE: "ขอลดหนี้", SUPPORT: "ติดต่อแอดมิน", PHONE: "เพิ่มเบอร์ติดต่อ", SOI: "แก้ไขเลขที่ซอย / ถนน" };
+const KIND_TH = { CONTACT: "แก้ข้อมูลติดต่อ / ข้อมูลใบเสร็จ", OWNER: "เปลี่ยนเจ้าของบ้าน", AREA: "แก้ไขพื้นที่", PLAN: "เปลี่ยนแผนชำระ", DISCOUNT: "ขอส่วนลดตามระเบียบ", UNLINK: "ยกเลิกการผูก", OTHER: "อื่น ๆ / ติดต่อนิติฯ", PROFILE: "แก้ไขข้อมูลของฉัน", DEBT_PLAN: "ขอผ่อนชำระหนี้", DEBT_REDUCE: "ขอลดหนี้", SUPPORT: "ติดต่อแอดมิน", PHONE: "เพิ่มเบอร์ติดต่อ", SOI: "แก้ไขเลขที่ซอย / ถนน", CONSTRUCTION: "แจ้งก่อสร้าง / ต่อเติม" };
 function viewProfile() {
   const h = house();
   return `${pageHead("โปรไฟล์", `บ้าน ${esc(h?.house_no)} · ${isOwnerLine() ? "เจ้าของบ้าน" : "ผู้อยู่อาศัย / ผู้ติดต่อ"}`, "profile", "mint")}${msg()}
@@ -1464,7 +1464,7 @@ function viewHome() {
     : `<a class="owe" href="#balance">${mImg(owe > 0 ? "balance" : "success")}<div><div class="l">ยอดค้างชำระรวม</div><div class="a">${d ? baht(d.outstanding) : "-"} ฿</div></div><span class="b">${owe > 0 ? "แจ้งชำระ ›" : "ดูยอด ›"}</span></a>`}
   <div class="tiles">
     <a class="tile" href="#receipts">${mImg("receipts")}<div><b>ใบเสร็จ</b>${soon || "<span>ย้อนหลัง 1 ปี</span>"}</div></a>
-    <a class="tile" href="#discount">${mImg("discount")}<div><b>ส่วนลด<br>ค่าส่วนกลาง</b><span>${esc(DSTATE[disc.state]?.[0] ?? "")}</span></div></a>
+    <a class="tile" href="#forms">${mImg("sign")}<div><b>แบบฟอร์ม</b><span>ส่วนลด · แจ้งก่อสร้าง</span></div></a>
     <a class="tile" href="#phones">${mImg("phone")}<div><b>เบอร์ติดต่อ</b><span>นิติฯ · รปภ. · ช่าง</span></div></a>
     <a class="tile" href="#request">${mImg("request")}<div><b>ส่งคำขอ<br>ถึงนิติฯ</b><span>แก้ข้อมูล · เรื่องอื่น ๆ</span></div></a>
   </div>
@@ -1526,6 +1526,7 @@ function viewContact() {
   const v = me.village ?? {};
   return `${pageHead("ติดต่อนิติฯ", "ส่งคำขอ คุยกับเจ้าหน้าที่ หรือดูว่านิติฯ มีใครบ้าง", "contact", "sky")}${msg()}
   <a class="bigcard" href="#request">${mImg("request")}<div><b>ส่งคำขอถึงนิติฯ</b><span>แก้ข้อมูล แจ้งเรื่อง แนบรูป และติดตามผลได้</span></div><span class="ar">›</span></a>
+  <a class="bigcard" href="#forms">${mImg("sign")}<div><b>แบบฟอร์ม</b><span>ขอส่วนลดค่าส่วนกลาง · แจ้งก่อสร้าง / ต่อเติม</span></div><span class="ar">›</span></a>
   <button class="bigcard" id="btnChat">${mImg("chat")}<div><b>แชตกับนิติฯ</b><span>กลับไปที่แชต LINE OA แล้วพิมพ์คุยกับเจ้าหน้าที่ได้เลย</span></div><span class="ar">›</span></button>
   <a class="bigcard" href="#info">${mImg("info")}<div><b>ข้อมูลนิติฯ หมู่บ้าน</b><span>คณะกรรมการและช่องทางติดต่อ<br><span style="color:#d04a66;display:inline">อัปเดตเร็วๆ นี้ โปรดติดตาม</span></span></div><span class="ar">›</span></a>
   <a class="bigcard" href="#phones">${mImg("phone")}<div><b>เบอร์ติดต่อในหมู่บ้าน</b><span>นิติฯ · รปภ. · ช่าง · หน่วยงานต่างๆ</span></div><span class="ar">›</span></a>
@@ -1575,7 +1576,7 @@ const HINT = {
   OTHER: "",
 };
 function viewRequest() {
-  const mine = (me.requests ?? []).filter((r) => !["PROFILE", "DISCOUNT", "UNLINK", "SUPPORT"].includes(r.kind)).slice(0, 10);
+  const mine = (me.requests ?? []).filter((r) => !["PROFILE", "DISCOUNT", "UNLINK", "SUPPORT", "CONSTRUCTION"].includes(r.kind)).slice(0, 10);
   return `${pageHead("ส่งคำขอถึงนิติฯ", "นิติฯ จะแจ้งผลทาง LINE", "request", "sky", "#contact")}${msg()}
   <div class="card">${houseSelect()}
     <label>เรื่อง</label>
@@ -1800,15 +1801,103 @@ function viewPayHub(tab) {
     .join("")}</div>`;
   return `${pageHead("แจ้งชำระ", "ดูยอด โอนแล้วแนบสลิป และดูใบเสร็จ", null, "peach")}${tabs}${financeLocked() ? viewFinanceSoon() : testerNote() + PAY_TABS[tab][0]()}`;
 }
+// ───── แบบฟอร์ม (เมนูรวม): ขอส่วนลดค่าส่วนกลาง · แจ้งการก่อสร้าง/ตกแต่ง/ต่อเติม ─────
+const CONSTR_FORM_URL = () => new URL("construction-form.pdf", location.href).href;
+const myConstruction = () => (me.requests ?? []).filter((r) => r.kind === "CONSTRUCTION" && r.house_no === house()?.house_no);
+function viewForms() {
+  const d = discOf();
+  const c = myConstruction()[0];
+  return `${pageHead("แบบฟอร์ม", "ยื่นแบบฟอร์มถึงนิติฯ ผ่าน LINE ได้เลยครับ", "sign", "butter", "#contact")}${msg()}
+  <a class="bigcard" href="#discount">${mImg("discount")}<div><b>ขอสิทธิ์ส่วนลดค่าส่วนกลาง</b><span>ปฏิบัติตามระเบียบ รับส่วนลดทุกเดือน${d?.state ? ` · ${esc(DSTATE[d.state]?.[0] ?? "")}` : ""}</span></div><span class="ar">›</span></a>
+  <a class="bigcard" href="#construction">${mImg("request")}<div><b>แจ้งการก่อสร้าง / ตกแต่ง / ต่อเติม</b><span>กรณีใช้เวลาดำเนินการเกิน 5 วัน · พิมพ์เซ็นแล้วอัปโหลด${c ? ` · ล่าสุด: ${esc(STATUS[c.status]?.[0] ?? c.status)}` : ""}</span></div><span class="ar">›</span></a>`;
+}
+function viewConstruction() {
+  const mine = myConstruction().slice(0, 10);
+  const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  return `${pageHead("แจ้งการก่อสร้าง / ต่อเติม", "กรณีใช้เวลาดำเนินการเกินกว่า 5 วัน", null, "butter", "#forms")}${msg()}
+  <div class="card">${houseSelect()}
+    ${hero("sign", "พิมพ์แบบฟอร์ม <b>กรอกและเซ็นให้ครบ</b> ทั้งผู้ขอและผู้รับเหมา แล้ว<b>ถ่ายรูปหรือสแกน</b>ส่งมาได้เลยครับ")}
+    <p><b>1.</b> ดาวน์โหลดแบบฟอร์มไปพิมพ์ หรือรับแบบฟอร์มได้ที่สำนักงานนิติฯ</p>
+    <button class="ghost" id="btnConstrForm">ดาวน์โหลดแบบฟอร์ม (PDF)</button>
+    <p class="muted">เปิดแล้วกด "บันทึก/แชร์" เพื่อส่งไปพิมพ์ หรือเก็บไว้ในเครื่อง</p>
+    <p style="margin-top:12px"><b>2.</b> กรอกข้อมูลและเซ็นชื่อในแบบฟอร์มให้ครบ (ผู้ขอ และผู้รับเหมา)</p>
+    <p style="margin-top:12px"><b>3.</b> ระบุช่วงเวลาก่อสร้าง</p>
+    <div class="grid2">
+      <div><label>วันเริ่ม</label><input type="date" id="cStart" min="${today}" /></div>
+      <div><label>วันเสร็จ (โดยประมาณ)</label><input type="date" id="cEnd" min="${today}" /></div>
+    </div>
+    <label>หมายเหตุ (ไม่บังคับ)</label><textarea id="cNote" rows="2" maxlength="500" placeholder="เช่น ต่อเติมห้องครัว / ทาสีภายนอก"></textarea>
+    <p style="margin-top:12px"><b>4.</b> ถ่ายรูปทุกหน้า หรือแนบไฟล์สแกน (PDF) ที่เซ็นแล้ว</p>
+    <input type="file" id="cfiles" accept="image/*,application/pdf" multiple class="filepick-input" />
+    <label for="cfiles" class="filepick-btn"><img src="${MASCOT("attach")}" alt="" />เลือกรูป / ไฟล์ PDF</label>
+    <div id="cfileList" class="muted" style="margin-top:6px">ยังไม่ได้เลือกไฟล์ (เลือกได้หลายรูป สูงสุด 4 รูป หรือ PDF 1 ไฟล์)</div>
+    <div class="check" style="margin-top:10px"><input type="checkbox" id="cok" /><label for="cok" style="margin:0">ข้าพเจ้ายืนยันว่าแบบฟอร์มที่แนบกรอกและลงนามครบถ้วน และจะปฏิบัติตามข้อตกลงและระเบียบของนิติบุคคล</label></div>
+    <button id="btnConstr">ส่งแบบฟอร์มแจ้งก่อสร้าง</button>
+  </div>
+  <div class="card"><h2>รายการที่เคยแจ้ง</h2>
+    ${mine.length ? mine.map((r) => `<div class="row"><div>${esc(r.detail)}<div class="muted">${thDateTime(r.created_at)}${r.note ? ` · ${esc(r.note)}` : ""}</div></div><div>${badge(r.status)}</div></div>`).join("") : emptyBox("ยังไม่เคยแจ้ง")}
+  </div>`;
+}
+function bindConstruction() {
+  bindHouseSelect();
+  document.getElementById("btnConstrForm").onclick = async (e) => {
+    e.target.disabled = true;
+    try {
+      const res = await fetch(CONSTR_FORM_URL(), { cache: "no-cache" });
+      if (!res.ok) throw new Error("โหลดแบบฟอร์มไม่สำเร็จ");
+      await showFile(toB64(new Uint8Array(await res.arrayBuffer())), "application/pdf", "แบบฟอร์มแจ้งก่อสร้าง-ต่อเติม.pdf");
+    } catch (err) {
+      alert(err.message);
+    }
+    e.target.disabled = false;
+  };
+  const inp = document.getElementById("cfiles");
+  inp.onchange = () => {
+    const fs = [...(inp.files ?? [])];
+    document.getElementById("cfileList").textContent = fs.length ? fs.map((x) => x.name).join(", ") : "ยังไม่ได้เลือกไฟล์";
+  };
+  document.getElementById("btnConstr").onclick = async (e) => {
+    const start = document.getElementById("cStart").value;
+    const end = document.getElementById("cEnd").value;
+    const note = document.getElementById("cNote").value.trim();
+    if (!start || !end) return alert("กรุณาระบุวันเริ่มและวันเสร็จ");
+    if (end < start) return alert("วันเสร็จต้องไม่ก่อนวันเริ่ม");
+    const fs = [...(inp.files ?? [])];
+    if (!fs.length) return alert("กรุณาแนบรูปหรือไฟล์แบบฟอร์มที่เซ็นแล้ว");
+    const pdfs = fs.filter((x) => x.type === "application/pdf" || /\.pdf$/i.test(x.name));
+    const imgs = fs.filter((x) => x.type.startsWith("image/"));
+    if (pdfs.length && fs.length > 1) return alert("แนบ PDF ได้ 1 ไฟล์ หรือแนบเป็นรูป (สูงสุด 4 รูป)");
+    if (!pdfs.length && (imgs.length !== fs.length || imgs.length > 4)) return alert("แนบเป็นรูปได้สูงสุด 4 รูป (JPG/PNG)");
+    if (pdfs.length && pdfs[0].size > 8 * 1024 * 1024) return alert("ไฟล์ PDF ใหญ่เกิน 8 MB");
+    if (!document.getElementById("cok").checked) return alert("กรุณาติ๊กยืนยัน");
+    const btn = e.target;
+    btn.disabled = true;
+    btn.textContent = "กำลังส่ง…";
+    try {
+      const bytes = pdfs.length ? new Uint8Array(await pdfs[0].arrayBuffer()) : await imagesToPdf(imgs);
+      const detail = `แจ้งก่อสร้าง/ต่อเติม บ้าน ${house().house_no} · ${thDate(start)} – ${thDate(end)}${note ? ` · ${note}` : ""}`;
+      await api("request", { house_id: houseId, kind: "CONSTRUCTION", detail, payload: { start, end, note }, file_base64: toB64(bytes) });
+      setFlash("ok", "ส่งแบบฟอร์มแจ้งก่อสร้างแล้ว นิติฯ จะแจ้งผลทาง LINE");
+      await load();
+      render();
+    } catch (err) {
+      setFlash("err", err.message);
+      render();
+    }
+  };
+}
+
 const VIEWS = {
   home: [viewHome, bindHome, "home"],
   contact: [viewContact, bindContact, "contact"],
   request: [viewRequest, bindRequest, "contact"],
   info: [viewInfo, () => {}, "contact"],
+  forms: [viewForms, () => {}, "contact"],
+  construction: [viewConstruction, bindConstruction, "contact"],
   phones: [viewPhones, () => {}, "home"],
   support: [viewSupport, bindSupport, "support"],
   profile: [viewProfile, bindProfile, "profile"],
-  discount: [() => pageHead("ส่วนลดค่าส่วนกลาง", "ปฏิบัติตามระเบียบหมู่บ้าน รับส่วนลดทุกเดือน", null, "butter", "#home") + viewDiscount(), bindDiscount, "home"],
+  discount: [() => pageHead("ส่วนลดค่าส่วนกลาง", "ปฏิบัติตามระเบียบหมู่บ้าน รับส่วนลดทุกเดือน", null, "butter", "#forms") + viewDiscount(), bindDiscount, "home"],
   notices: [() => pageHead("แจ้งเตือน", "ข่าวจากนิติฯ ประวัติการแจ้งชำระ และคำขอ", null, "pink") + viewNotices(), markNoticesSeen, ""],
   directory: [viewDirectory, bindDirectory, ""],
 };
