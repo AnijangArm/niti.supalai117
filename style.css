@@ -161,3 +161,9 @@ main a:not([class]) { color:var(--teal); font-weight:600; }
 /* 2 ช่องเคียงกัน (เช่น วันเริ่ม/วันเสร็จ) */
 .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
 .grid2 input { width:100%; box-sizing:border-box; }
+
+/* ผลตรวจบัญชีปลายทางในสลิป */
+.rcv { margin-top:6px; padding:8px 12px; border-radius:12px; font-size:14px; }
+.rcv.ok { background:var(--teal-soft); color:#1f6b4d; }
+.rcv.warn { background:#fff4e0; color:#7a4a00; }
+.rcv.bad { background:#fdecea; color:#e51c23; border:1px solid #e51c23; font-weight:700; }

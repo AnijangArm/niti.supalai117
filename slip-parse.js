@@ -167,3 +167,86 @@ export function mergeSlip(ocr, qr) {
   }
   return r;
 }
+
+// ───── ตรวจบัญชีปลายทาง (ผู้รับเงิน) ─────
+// สลิปแต่ละธนาคารแสดงเลขบัญชีผู้รับแบบปิดบังบางส่วน (xxx-x-x1234-x) และชื่อผู้รับที่อาจถูกตัด
+// ผล 3 ระดับ: MATCH (ตรง) · UNSURE (อ่านไม่ชัด → เจ้าหน้าที่ตรวจด้วยตา) · MISMATCH (ดูเหมือนโอนเข้าบัญชีอื่น)
+// ไม่ใช่หลักฐานว่าเงินเข้า — เป็นด่านเตือนเท่านั้น
+const MASK_CH = "xX*•●✕×";
+const GENERIC_NAME = ["นิติบุคคล", "หมู่บ้านจัดสรร", "หมู่บ้าน", "อาคารชุด", "บริษัท", "จำกัด", "มหาชน", "บจก", "หจก"];
+const THAI_MARKS = /[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/g; // สระบน/ล่าง วรรณยุกต์ (OCR มักอ่านพลาด)
+
+function normName(s) {
+  return toArabic(String(s ?? "")).normalize("NFC").toLowerCase().replace(/[\s.\-_,'"()/:]/g, "");
+}
+function nameCore(s) {
+  let x = normName(s);
+  for (const g of GENERIC_NAME) x = x.split(g).join("");
+  return x;
+}
+const skel = (s) => s.replace(THAI_MARKS, "");
+
+/** เลขบัญชีในข้อความสลิป (เต็มหรือปิดบัง) → รูปแบบ "xxxx1234x" (x = ตัวที่ถูกปิด) */
+export function accountCandidates(text) {
+  const t = toArabic(String(text ?? ""));
+  const out = [];
+  const re = new RegExp(`[0-9${MASK_CH}](?:[ \\-]?[0-9${MASK_CH}]){7,13}`, "g");
+  for (const m of t.matchAll(re)) {
+    if (!/[ \-]/.test(m[0])) continue; // เลขบัญชีบนสลิปมีขีด/เว้นวรรคแบ่งกลุ่มเสมอ
+    const s = m[0].replace(/[ \-]/g, "");
+    if (s.length !== 10 && s.length !== 12) continue;
+    const digits = (s.match(/\d/g) || []).length;
+    if (digits < 3) continue;
+    // เลขเต็ม (ไม่ปิดบัง) ต้องจัดกลุ่มแบบเลขบัญชี เช่น 012-3-45678-9 / 012-345-6789 — กันวันที่/เวลา/เบอร์โทร
+    if (digits === s.length && !/^\d{3}[ \-]\d{1,3}[ \-]\d{4,5}(?:[ \-]\d{1,3})?$/.test(m[0].trim())) continue;
+    out.push(s.replace(/[^0-9]/g, "x"));
+  }
+  return [...new Set(out)];
+}
+
+/** เทียบเลขที่มองเห็นกับเลขบัญชีจริง → { same, diff } (ความยาวต่างกัน = ชิดขวา) */
+function acctCompare(cand, acct) {
+  const a = acct.replace(/\D/g, "");
+  const n = Math.min(cand.length, a.length);
+  let same = 0, diff = 0;
+  for (let i = 1; i <= n; i++) {
+    const c = cand[cand.length - i];
+    if (c === "x") continue;
+    if (c === a[a.length - i]) same++;
+    else diff++;
+  }
+  return { same, diff };
+}
+
+/**
+ * ตรวจว่าสลิปโอนเข้าบัญชีของนิติฯ หรือไม่
+ * targets = { accounts: ["0123456789", …], names: ["นิติบุคคลหมู่บ้านจัดสรรศุภาลัยวิลล์ รามอินทรา 117", ชื่อเรียกอื่น…] }
+ */
+export function checkReceiver(text, targets) {
+  const accts = (targets?.accounts ?? []).map((a) => String(a ?? "").replace(/\D/g, "")).filter((a) => a.length >= 6);
+  const names = (targets?.names ?? []).map((x) => String(x ?? "").trim()).filter(Boolean);
+  const cands = accountCandidates(text);
+  // เลขบัญชีตรง: ตัวที่มองเห็นตรงทั้งหมด อย่างน้อย 3 ตัว
+  const acctHit = cands.find((c) => accts.some((a) => {
+    const r = acctCompare(c, a);
+    return r.diff === 0 && r.same >= 3;
+  }));
+  // ชื่อตรง: ส่วนที่ไม่ใช่คำทั่วไป (เช่น "ศุภาลัยวิลล์…") อย่างน้อย 6 ตัวแรก หรือชื่อเรียกอื่นที่นิติฯ ตั้ง · เทียบแบบตัดสระ/วรรณยุกต์ด้วย
+  const nt = normName(text);
+  const ns = skel(nt);
+  let nameHit = null;
+  for (const n of names) {
+    const core = nameCore(n);
+    const key = core.length >= 4 ? core.slice(0, Math.min(core.length, 8)) : normName(n);
+    if (key.length < 4) continue;
+    if (nt.includes(key) || (skel(key).length >= 4 && ns.includes(skel(key)))) {
+      nameHit = n;
+      break;
+    }
+  }
+  if (acctHit || nameHit) return { status: "MATCH", account: acctHit ?? null, name: nameHit };
+  // อ่านเลขบัญชีได้อย่างน้อย 2 บัญชี (ผู้โอน + ผู้รับ) และไม่มีบัญชีไหนใกล้เคียงบัญชีนิติฯ เลย → ดูเหมือนโอนเข้าบัญชีอื่น
+  const far = cands.filter((c) => accts.every((a) => acctCompare(c, a).diff >= 2));
+  if (accts.length && cands.length >= 2 && far.length === cands.length) return { status: "MISMATCH", account: cands.join(","), name: null };
+  return { status: "UNSURE", account: cands.join(",") || null, name: null };
+}

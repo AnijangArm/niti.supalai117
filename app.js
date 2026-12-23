@@ -1,6 +1,6 @@
 // เลขเวอร์ชันที่ตัวโหลด (index.html) ส่งมา — ใช้โหลดไฟล์ลูกให้เป็นฉบับเดียวกัน ไม่ใช้ของเก่าที่มือถือจำไว้
 const APP_V = new URL(import.meta.url).searchParams.get("v") || String(Date.now());
-const { parseSlipText, parseSlipQr, mergeSlip } = await import(`./slip-parse.js?v=${encodeURIComponent(APP_V)}`);
+const { parseSlipText, parseSlipQr, mergeSlip, checkReceiver } = await import(`./slip-parse.js?v=${encodeURIComponent(APP_V)}`);
 
 const CFG = window.VO_CONFIG;
 const $app = document.getElementById("app");
@@ -489,6 +489,7 @@ function viewPay() {
       <label>รูปสลิป</label>
       ${filePick("slip", "image/*", "เลือกรูปสลิป")}
       <div id="ocrState" class="muted"></div>
+      <div id="rcvState" class="rcv hidden"></div>
       <img id="prev" class="preview hidden" alt="สลิป" />
     </div>
     <div id="tfields">
@@ -631,6 +632,7 @@ async function readSlip(file) {
   const st = document.getElementById("ocrState");
   st.classList.remove("ocr-bad");
   st.textContent = "กำลังอ่านสลิป…";
+  showReceiver(null);
   try {
     const { canvas, ctx, dataUrl } = await resizeImage(file);
     const prev = document.getElementById("prev");
@@ -644,14 +646,21 @@ async function readSlip(file) {
       if (code) qr = parseSlipQr(code.data);
     } catch (_) {}
     let ocr = null;
+    let receiver = null;
     if (window.Tesseract) {
       const r = await window.Tesseract.recognize(canvas, "tha+eng", {
         logger: (m) => m.status === "recognizing text" && (st.textContent = `กำลังอ่านสลิป ${Math.round(m.progress * 100)}%`),
       });
       ocr = parseSlipText(r.data.text);
+      // ตรวจบัญชีปลายทาง: เลขบัญชี (ปิดบังบางส่วน) / ชื่อผู้รับ เทียบกับบัญชีธนาคารของนิติฯ
+      receiver = checkReceiver(r.data.text, {
+        accounts: (me.banks ?? []).map((b) => b.account_no),
+        names: [...(me.banks ?? []).map((b) => b.account_name), ...(me.village?.slip_names ?? [])],
+      });
     }
     const v = mergeSlip(ocr, qr);
-    slip.ocr = { ...v, qr: !!qr };
+    slip.ocr = { ...v, qr: !!qr, ...(receiver ? { receiver } : {}) };
+    showReceiver(receiver);
     slip.engine = `${ocr ? "tesseract.js" : ""}${qr ? "+qr" : ""}`;
     const amt = document.getElementById("amount");
     if (v.amount && !amt.readOnly) amt.value = v.amount;
@@ -671,6 +680,26 @@ async function readSlip(file) {
   }
 }
 
+/** ผลตรวจบัญชีปลายทาง → ข้อความใต้สลิป (✅ ตรง · ⚠️ ไม่แน่ใจ · ❌ ไม่ตรง) */
+function showReceiver(r) {
+  const el = document.getElementById("rcvState");
+  if (!el) return;
+  el.className = "rcv";
+  if (!r) return el.classList.add("hidden");
+  const acct = (me.banks ?? [])[0];
+  const who = acct ? `${esc(acct.bank_name)} ${esc(acct.account_name)}` : "บัญชีของนิติฯ";
+  if (r.status === "MATCH") {
+    el.classList.add("ok");
+    el.innerHTML = `✅ บัญชีปลายทางตรงกับ${who}`;
+  } else if (r.status === "MISMATCH") {
+    el.classList.add("bad");
+    el.innerHTML = `❌ สลิปนี้ดูเหมือนโอนเข้า<b>บัญชีอื่น</b> ไม่ใช่${who}<br>กรุณาตรวจสอบสลิปอีกครั้งก่อนส่งครับ`;
+  } else {
+    el.classList.add("warn");
+    el.innerHTML = `⚠️ อ่านบัญชีปลายทางในสลิปไม่ชัด นิติฯ จะตรวจให้อีกครั้งครับ`;
+  }
+}
+
 async function submitPay(e) {
   const m = me.methods.find((x) => x.code === document.getElementById("method").value);
   const cat = payCat();
@@ -687,6 +716,7 @@ async function submitPay(e) {
   if (cat === "COMMON") Object.assign(body, { pay_plan: payPlan(), pay_items: items.map((x) => x.key) });
   if (!m.is_cash) {
     if (!slip) return alert("กรุณาแนบรูปสลิป");
+    if (slip.ocr?.receiver?.status === "MISMATCH" && !confirm("สลิปนี้ดูเหมือนโอนเข้าบัญชีอื่น ไม่ใช่บัญชีของนิติฯ\n\nถ้ามั่นใจว่าโอนเข้าบัญชีนิติฯ ถูกต้อง กด \"ตกลง\" เพื่อส่ง (นิติฯ จะตรวจสอบอีกครั้ง)\nถ้าไม่แน่ใจ กด \"ยกเลิก\" แล้วเลือกสลิปใหม่")) return;
     Object.assign(body, {
       paid_date: document.getElementById("pdate").value,
       paid_time: document.getElementById("ptime").value,
