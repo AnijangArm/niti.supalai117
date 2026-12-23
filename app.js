@@ -770,7 +770,7 @@ function viewProfile() {
   ${ownerCard()}
   <div class="card"><h2>ส่วนลดค่าส่วนกลาง (ปฏิบัติตามระเบียบ)</h2>
     <div class="row" style="border:0"><div class="muted">สถานะ</div><div>${dBadge(discOf().state)}</div></div>
-    <button class="ghost" onclick="location.hash='#discount'">${discOf().state === "NONE" ? "ยื่นคำขอส่วนลด" : "ดูสถานะ / เอกสาร"}</button>
+    <button class="ghost" onclick="location.hash='#discount'">${discOf().state === "NONE" && !discountClosed() ? "ยื่นคำขอส่วนลด" : "ดูสถานะ / เอกสาร"}</button>
   </div>
   ${starsCard()}
   ${staffCard()}
@@ -946,6 +946,13 @@ const discOf = () => {
     return { ...(d ?? { docs: [], history: [] }), state: "PENDING", note: "นิติฯ จะรับเรื่องในรอบซิงก์ถัดไป" };
   return d ?? { state: house()?.data?.compliance ? "APPROVED" : "NONE", docs: [], history: [], from: house()?.data?.compliance?.from, to: house()?.data?.compliance?.to };
 };
+/** ปิดรับคำขอส่วนลดแล้ว → วันสุดท้าย (YYYY-MM-DD) · "" = ยังเปิดรับ (ตั้งที่ค่าระบบในโปรแกรม) */
+const discountClosed = () => {
+  const until = me.village?.discount_apply_until;
+  if (!until) return "";
+  const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  return today > until ? until : "";
+};
 const dBadge = (st) => `<span class="badge ${DSTATE[st]?.[1] ?? ""}">${esc(DSTATE[st]?.[0] ?? st)}</span>`;
 function viewDiscount() {
   const d = discOf();
@@ -962,6 +969,12 @@ function viewDiscount() {
   </div>
   ${(d.history ?? []).length ? `<div class="card"><h2>ประวัติ</h2>${d.history.map((h) => `<div class="row"><div>${esc(h.text)}${h.note ? `<div class="muted">${esc(h.note)}</div>` : ""}</div><div class="muted" style="white-space:nowrap">${h.at ? thDate(h.at) : ""}</div></div>`).join("")}</div>` : ""}`;
   if (!canApply) return status;
+  const closed = discountClosed();
+  if (closed)
+    return `${status}<div class="card" id="discClosed"><h2>ปิดรับคำขอแล้ว</h2>
+      ${hero("sleepy", `ปิดรับคำขอส่วนลดแล้วครับ <b>ยื่นได้ถึง ${esc(thDate(closed))}</b> หากนิติฯ เปิดรับรอบใหม่ จะประกาศให้ทราบครับ`)}
+      <button class="ghost" onclick="location.hash='#contact'">ติดต่อนิติฯ</button>
+    </div>`;
   // ยื่นได้ 2 แบบ: เซ็นออนไลน์ (ต้องมีโปรไฟล์ — น้องกรอกแบบฟอร์มให้) หรือ พิมพ์แบบฟอร์มไปเซ็นแล้วอัปโหลด (กระดาษ)
   const o = ownerView();
   const waitName = nameAwaitingStaff();
@@ -1808,7 +1821,7 @@ function viewForms() {
   const d = discOf();
   const c = myConstruction()[0];
   return `${pageHead("แบบฟอร์ม", "ยื่นแบบฟอร์มถึงนิติฯ ผ่าน LINE ได้เลยครับ", "sign", "butter", "#contact")}${msg()}
-  <a class="bigcard" href="#discount">${mImg("discount")}<div><b>ขอสิทธิ์ส่วนลดค่าส่วนกลาง</b><span>ปฏิบัติตามระเบียบ รับส่วนลดทุกเดือน${d?.state ? ` · ${esc(DSTATE[d.state]?.[0] ?? "")}` : ""}</span></div><span class="ar">›</span></a>
+  <a class="bigcard" href="#discount">${mImg("discount")}<div><b>ขอสิทธิ์ส่วนลดค่าส่วนกลาง</b><span>ปฏิบัติตามระเบียบ รับส่วนลดทุกเดือน${d?.state ? ` · ${esc(DSTATE[d.state]?.[0] ?? "")}` : ""}${discountClosed() ? ` · <b style="color:var(--danger)">ปิดรับคำขอแล้ว</b>` : me.village?.discount_apply_until ? ` · ยื่นได้ถึง ${esc(thDate(me.village.discount_apply_until))}` : ""}</span></div><span class="ar">›</span></a>
   <a class="bigcard" href="#construction">${mImg("request")}<div><b>แจ้งการก่อสร้าง / ตกแต่ง / ต่อเติม</b><span>กรณีใช้เวลาดำเนินการเกิน 5 วัน · พิมพ์เซ็นแล้วอัปโหลด${c ? ` · ล่าสุด: ${esc(STATUS[c.status]?.[0] ?? c.status)}` : ""}</span></div><span class="ar">›</span></a>`;
 }
 function viewConstruction() {
