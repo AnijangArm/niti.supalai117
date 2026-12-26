@@ -211,8 +211,9 @@ function viewLink(extra = false) {
     ${
       auto
         ? `<p class="muted">น้องบ้านจังจะออก "โค้ดผูกบัญชี" ให้ทันทีครับ</p>
-    <input id="houseNo" placeholder="เช่น 138/25" maxlength="20" autocomplete="off" style="font-size:20px" />
+    <input id="houseNo" type="text" inputmode="text" enterkeyhint="go" placeholder="เช่น 138/25" maxlength="20" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="font-size:20px" />
     <button id="btnCode">ขอโค้ด</button>
+    <p class="muted" style="margin:8px 0 0;font-size:13.5px">แตะแล้วแป้นพิมพ์ไม่ขึ้น? ปิดหน้านี้ แล้ว<b>พิมพ์บ้านเลขที่</b> เช่น 138/25 ในแชต LINE นิติฯ น้องบ้านจังจะส่งโค้ดให้ทันทีครับ</p>
     <div id="vqBox" class="vq hidden">
       <div id="vqWrong" class="vq-wrong hidden">คำตอบยังไม่ถูกต้องครับ ลองข้อใหม่นะครับ</div>
       <div class="vq-head">บ้านนี้ได้รับการผูกไลน์แล้ว กรุณายืนยันตัวตนเพื่อผูกไลน์เพิ่มครับ</div>
@@ -232,7 +233,7 @@ function viewLink(extra = false) {
     <input id="code" autocomplete="one-time-code" placeholder="เช่น ABCD-EFGH" maxlength="12" style="text-transform:uppercase;letter-spacing:2px;font-size:20px" />
     <div class="check" style="margin-top:12px"><input type="checkbox" id="consent" /><label for="consent" style="margin:0">
       ยินยอมให้นิติบุคคลเก็บ LINE user ID และชื่อที่แสดงใน LINE เพื่อแจ้งยอด รับแจ้งชำระ และส่งใบเสร็จ
-      ข้อมูลสลิปเก็บไม่เกิน 2 ปี (ยกเว้นกรณีมีข้อพิพาท) ยกเลิกการผูกได้ทุกเมื่อที่เมนูโปรไฟล์</label></div>
+      ข้อมูลสลิปเก็บไม่เกิน 1 ปี ส่วนสำเนาในระบบบัญชีนิติฯ เก็บไม่เกิน 2 ปี และเปิดดูได้เฉพาะแอดมินและผู้อนุมัติ (ยกเว้นกรณีมีข้อพิพาท) ยกเลิกการผูกได้ทุกเมื่อที่เมนูโปรไฟล์</label></div>
     <button id="btnLink">ผูกบัญชี</button>
     ${pre ? "" : `<p class="muted" id="haveCode">มีโค้ดจากนิติฯ แล้ว? <a href="#" id="lnkHaveCode">กรอกที่นี่</a></p>`}
   </div>
@@ -252,9 +253,22 @@ const CODE_MSG = {
   limit: () => "ขอโค้ดครบ 3 ครั้งแล้ววันนี้ครับ ลองใหม่พรุ่งนี้ หรือติดต่อนิติฯ ทางแชต",
   expired: () => "คำถามหมดเวลาแล้วครับ กด \"ขอโค้ด\" อีกครั้ง",
 };
+/** iOS (LINE in-app) บางเครื่องแตะช่องกรอกแล้วแป้นพิมพ์ไม่ขึ้น → สั่ง focus เองในจังหวะแตะ (นับเป็นการกระทำของผู้ใช้ แป้นพิมพ์จึงขึ้น) */
+function tapFocus(el) {
+  if (!el) return;
+  const f = (e) => {
+    if (document.activeElement === el) return;
+    if (e.cancelable) e.preventDefault();
+    el.focus({ preventScroll: false });
+    try { const n = el.value.length; el.setSelectionRange(n, n); } catch { /* ignore */ }
+  };
+  el.addEventListener("touchend", f);
+  el.addEventListener("click", () => document.activeElement !== el && el.focus());
+}
 function bindLink() {
   bindStaffCard();
   const code = document.getElementById("code");
+  tapFocus(code);
   const step2 = document.getElementById("step2");
   const ready = (focus) => {
     step2.classList.remove("dim");
@@ -310,10 +324,12 @@ function bindLink() {
   const btnCode = document.getElementById("btnCode");
   if (btnCode) {
     const hn = document.getElementById("houseNo");
+    tapFocus(hn);
     btnCode.onclick = () => run(btnCode, "autocode", { house_no: hn.value });
     hn.onkeydown = (e) => e.key === "Enter" && btnCode.click();
     const btnVq = document.getElementById("btnVq");
     const ans = document.getElementById("vqAns");
+    tapFocus(ans);
     btnVq.onclick = () => (ans.value.trim() ? run(btnVq, "verify", { answer: ans.value }) : ans.focus());
     ans.onkeydown = (e) => e.key === "Enter" && btnVq.click();
   }
