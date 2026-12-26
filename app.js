@@ -1025,11 +1025,12 @@ function viewDiscount() {
   const o = ownerView();
   const waitName = nameAwaitingStaff();
   const isOwner = isOwnerLine();
-  // ต้องมีโปรไฟล์บ้าน (ข้อมูลเจ้าของบ้าน) ก่อนยื่นคำขอส่วนลดทุกกรณี — ทั้งเซ็นออนไลน์และอัปโหลด
-  if (!o)
+  // เจ้าของบ้าน (ผู้ติดต่อหลัก): ต้องกรอกโปรไฟล์ (ข้อมูลเจ้าของบ้าน) ก่อนยื่นทุกแบบ
+  // ผู้ติดต่ออื่น/ผู้เช่า: เซ็นออนไลน์ไม่ได้ แต่อัปโหลดแบบฟอร์มที่เซ็นเองได้เสมอ (ไม่ต้องรอโปรไฟล์เจ้าของบ้าน)
+  if (!o && isOwner)
     return `${status}<div class="card" id="needProfile"><h2>กรอกโปรไฟล์ก่อนยื่นคำขอ</h2>
-      ${hero("profile", isOwner ? "ก่อนยื่นขอส่วนลด กรอก<b>ข้อมูลเจ้าของบ้าน</b>ในโปรไฟล์ก่อนนะครับ ใช้เวลาไม่ถึง 1 นาที" : "บ้านนี้ยังไม่มี<b>ข้อมูลเจ้าของบ้าน</b> ให้เจ้าของบ้าน (ผู้ติดต่อหลัก) กรอกโปรไฟล์ใน LINE ก่อน แล้วจึงยื่นคำขอส่วนลดได้ครับ")}
-      ${isOwner ? `<button onclick="window.__openProfileForm=true;location.hash='#profile'">ไปกรอกโปรไฟล์</button>` : `<button class="ghost" onclick="location.hash='#contact'">ติดต่อนิติฯ</button>`}
+      ${hero("profile", "ก่อนยื่นขอส่วนลด กรอก<b>ข้อมูลเจ้าของบ้าน</b>ในโปรไฟล์ก่อนนะครับ ใช้เวลาไม่ถึง 1 นาที")}
+      <button onclick="window.__openProfileForm=true;location.hash='#profile'">แก้ไขโปรไฟล์</button>
     </div>`;
   const ready = isOwner && !!(o && o.first_name && o.last_name && !waitName);
   if (!isOwner) discMode = "upload"; // ผู้ติดต่อคนอื่นของบ้าน → อัปโหลดแบบฟอร์มที่เซ็นเองเท่านั้น
@@ -1038,7 +1039,7 @@ function viewDiscount() {
       <button class="${discMode === "sign" ? "" : "ghost"}" data-dmode="sign" ${isOwner ? "" : "disabled"}>เซ็นออนไลน์</button>
       <button class="${discMode === "upload" ? "" : "ghost"}" data-dmode="upload">พิมพ์ / อัปโหลด</button>
     </div>
-    ${isOwner ? "" : `<p class="warn-red">เซ็นออนไลน์ได้เฉพาะเจ้าของบ้าน (ผู้ติดต่อหลัก) เท่านั้น เพราะระบบเติมชื่อเจ้าของบ้านในแบบฟอร์มให้อัตโนมัติ — ผู้ติดต่ออื่นของบ้านกรุณาพิมพ์แบบฟอร์ม กรอกชื่อของท่าน เซ็น แล้วอัปโหลด</p>`}`;
+    ${isOwner ? "" : `<p class="warn-red" id="ownerOnly">เมนูเซ็นออนไลน์สำหรับผู้ติดต่อหลักหรือเจ้าของบ้านเท่านั้น — ท่านยังอัปโหลดเอกสารออนไลน์ได้: พิมพ์แบบฟอร์ม กรอกชื่อของท่าน เซ็น แล้วอัปโหลดด้านล่างครับ</p>`}`;
   const head = `<h2>${d.state === "NONE" ? "ยื่นคำขอส่วนลด" : "ยื่นคำขอใหม่"}</h2>${tabs}`;
   const terms = `<label style="margin-top:14px">เงื่อนไข (ข้อตกลงในแบบฟอร์ม)</label>
     <div class="terms">${DISC_TERMS.map((t, i) => `<p><b>${i + 1}.</b> ${esc(t)}</p>`).join("")}<p class="muted">ระเบียบข้อ 4–6: ห้ามยึดถือ/ครอบครองพื้นที่ส่วนกลาง · ห้ามก่อสร้างหรือวางสิ่งของบนพื้นที่ส่วนกลาง · จอดรถภายในรั้วบ้าน ไม่จอดกีดขวางทางเข้า-ออกบ้านผู้อื่น</p></div>`;
@@ -1062,7 +1063,7 @@ function viewDiscount() {
     return `${status}<div class="card">
       ${head}
       ${hero("profile", waitName ? "การเปลี่ยนชื่อในโปรไฟล์ <b>รอนิติฯ ยืนยัน</b> อยู่ครับ ยืนยันแล้วกลับมาเซ็นออนไลน์ได้เลย (หรือใช้แบบพิมพ์ฟอร์ม/อัปโหลดก็ได้)" : "เซ็นออนไลน์ต้อง<b>กรอกโปรไฟล์</b> (คำนำหน้า ชื่อ นามสกุล) ก่อนนะครับ น้องจะกรอกแบบฟอร์มให้อัตโนมัติ")}
-      ${waitName ? "" : `<button onclick="window.__openProfileForm=true;location.hash='#profile'">ไปกรอกโปรไฟล์</button>`}
+      ${waitName ? "" : `<button onclick="window.__openProfileForm=true;location.hash='#profile'">แก้ไขโปรไฟล์</button>`}
     </div>`;
   const f = formValues();
   return `${status}<div class="card">
@@ -1366,7 +1367,11 @@ const toB64 = (bytes) => {
 function bindDiscount() {
   bindHouseSelect();
   document.querySelectorAll("button.doc").forEach((b) => (b.onclick = () => openDoc(b.dataset.id, b)));
-  document.querySelectorAll("[data-dmode]").forEach((b) => (b.onclick = () => { discMode = b.dataset.dmode; render(); }));
+  document.querySelectorAll("[data-dmode]").forEach((b) => (b.onclick = () => {
+    if (b.dataset.dmode === "sign" && !isOwnerLine()) return setFlash("err", "เมนูนี้สำหรับผู้ติดต่อหลักหรือเจ้าของบ้านเท่านั้น"), render();
+    discMode = b.dataset.dmode;
+    render();
+  }));
   const detailText = () => {
     const f = formValues();
     const o = ownerView() ?? {};
