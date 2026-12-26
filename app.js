@@ -326,12 +326,12 @@ function bindLink() {
     const hn = document.getElementById("houseNo");
     tapFocus(hn);
     btnCode.onclick = () => run(btnCode, "autocode", { house_no: hn.value });
-    hn.onkeydown = (e) => e.key === "Enter" && btnCode.click();
+    hn.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); btnCode.click(); } }); // ห้ามใช้ onkeydown = (e) => ... && ... : คืนค่า false แล้วพิมพ์ไม่ได้
     const btnVq = document.getElementById("btnVq");
     const ans = document.getElementById("vqAns");
     tapFocus(ans);
     btnVq.onclick = () => (ans.value.trim() ? run(btnVq, "verify", { answer: ans.value }) : ans.focus());
-    ans.onkeydown = (e) => e.key === "Enter" && btnVq.click();
+    ans.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); btnVq.click(); } });
   }
   document.getElementById("btnLink").onclick = async (e) => {
     e.target.disabled = true;
