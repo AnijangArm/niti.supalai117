@@ -146,8 +146,22 @@ function bindHouseSelect() {
 }
 
 // ───────────── เจ้าหน้าที่/กรรมการนิติฯ ─────────────
+// สิทธิ์แยกรายคน (Admin ตั้งในโปรแกรม → LINE OA → LINE เจ้าหน้าที่ · ค่าเริ่มต้นปิดทั้งหมด)
+const STAFF_TILES = [
+  { perm: "approve", v: "staff-approvals", pose: "sign", t: "อนุมัติคำขอ", s: "คิวอนุมัติของนิติฯ" },
+  { perm: "debt", v: "staff-debt", pose: "balance", t: "ยอดค้างชำระ", s: "รายบ้าน · เดือนที่ค้าง" },
+  { perm: "monthly", v: "staff-monthly", pose: "receipts", t: "สรุปรายเดือน", s: "จ่ายแล้ว · ค้างกี่หลัง" },
+  { perm: "profiles", v: "directory", pose: "directory", t: "โปรไฟล์ลูกบ้าน", s: "ชื่อ · ซอย · การพักอาศัย" },
+  { perm: "res_phones", v: "directory", pose: "contact", t: "เบอร์ลูกบ้าน", s: "ค้นหาชื่อ / บ้าน / เบอร์" },
+  { perm: "phones", v: "staff-phones", pose: "phone", t: "เบอร์ภายใน", s: "สำหรับงานนิติฯ" },
+];
+const staffPerm = (k) => !!me.staff?.perms?.[k];
 function staffCard() {
-  if (me.staff) return `<div class="card"><h2>สำหรับเจ้าหน้าที่นิติฯ</h2><div class="muted">ผูกกับบัญชี ${esc(me.staff.name)}</div><button onclick="location.hash='#directory'">สมุดโทรศัพท์ลูกบ้าน</button></div>`;
+  if (me.staff) {
+    const n = Number(me.staff.approvals || 0);
+    return `<div class="card"><h2>สำหรับเจ้าหน้าที่นิติฯ</h2><div class="muted">ผูกกับบัญชี ${esc(me.staff.name)}</div>
+      <button onclick="location.hash='#staff'">เมนูเจ้าหน้าที่${n ? ` <span class="badge b-bad">${n}</span>` : ""}</button></div>`;
+  }
   return `<details class="card"><summary class="muted">สำหรับเจ้าหน้าที่/กรรมการนิติฯ: ผูก LINE กับบัญชีผู้ใช้</summary>
     ${me.staff_pending ? `<div class="alert info" style="margin-top:8px">รอนิติฯ ยืนยันในรอบซิงก์ถัดไป</div>` : ""}
     <label>โค้ดเจ้าหน้าที่ (จากผู้ดูแลระบบ)</label><input id="staffCode" placeholder="เช่น ABCD-EFGH" maxlength="12" style="text-transform:uppercase;letter-spacing:2px" />
@@ -169,27 +183,81 @@ function bindStaffCard() {
     }
   };
 }
+const staffOnly = () => `${msg()}<div class="card"><p class="muted">เฉพาะเจ้าหน้าที่/กรรมการนิติฯ ที่ผูก LINE แล้ว</p></div>`;
+const staffNoPerm = (what) => `${msg()}${hero("info", `บัญชีนี้ยังไม่ได้รับสิทธิ์ดู<b>${esc(what)}</b> ติดต่อแอดมินนิติฯ เพื่อเปิดสิทธิ์ครับ`)}<button class="ghost" onclick="location.hash='#staff'">กลับเมนูเจ้าหน้าที่</button>`;
+const staffBack = `<button class="ghost" onclick="location.hash='#staff'" style="margin-top:4px">กลับเมนูเจ้าหน้าที่</button>`;
+const staffNote = `<div class="muted" style="font-size:12.5px">ข้อมูลภายในนิติฯ ใช้เพื่องานนิติฯ เท่านั้น · ระบบบันทึกการเปิดดูทุกครั้ง · อัปเดตตามรอบซิงก์</div>`;
+
+function viewStaff() {
+  if (!me.staff) return staffOnly();
+  // มีทั้งโปรไฟล์และเบอร์ลูกบ้าน → แสดงไทล์เดียว (หน้าเดียวกัน)
+  const tiles = STAFF_TILES.filter((t) => staffPerm(t.perm) && !(t.perm === "res_phones" && staffPerm("profiles")));
+  const n = Number(me.staff.approvals || 0);
+  return `${msg()}${hero("admin", `สวัสดีครับคุณ<b>${esc(me.staff.name)}</b> เมนูสำหรับเจ้าหน้าที่/กรรมการนิติฯ ครับ`)}
+    ${tiles.length
+      ? `<div class="tiles">${tiles.map((t) => `<a class="tile" href="#${t.v}">${mImg(t.pose)}<div><b>${t.t}${t.perm === "approve" && n ? ` <span class="badge b-bad">${n}</span>` : ""}</b><span>${t.s}</span></div></a>`).join("")}</div>`
+      : `<div class="card"><p class="muted">บัญชีนี้ยังไม่ได้รับสิทธิ์ดูข้อมูลใดในเมนูเจ้าหน้าที่ — ติดต่อแอดมินนิติฯ เพื่อเปิดสิทธิ์</p></div>`}
+    <div class="card">${staffNote}</div>`;
+}
+
+// 1) เบอร์ภายใน (สมุดผู้ติดต่อที่ไม่แสดงให้ลูกบ้าน)
+function viewStaffPhones() {
+  if (!me.staff) return staffOnly();
+  if (!staffPerm("phones")) return staffNoPerm("เบอร์ภายใน");
+  return `${msg()}${hero("phone", "เบอร์ติดต่อ<b>ภายในนิติฯ</b> ครับ", true)}<div class="card"><h2>เบอร์ภายใน</h2>${staffNote}<div id="spList" class="muted" style="margin-top:8px">กำลังโหลด…</div></div>${staffBack}`;
+}
+function bindStaffPhones() {
+  const list = document.getElementById("spList");
+  if (!list) return;
+  api("staffData", { kind: "phones" })
+    .then((r) => {
+      const rows = r.contacts || [];
+      list.innerHTML = rows.length
+        ? rows.map((c) => `<div class="row" style="display:block"><b>${esc(c.name)}</b> <span class="muted">${esc(c.category)}${c.company ? ` · ${esc(c.company)}` : ""}</span>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${[c.phone, c.phone2].filter(Boolean).map((p) => `<a class="callbtn" href="tel:${esc(tel(p))}">${esc(p)}</a>`).join("")}${c.line_id ? `<span class="muted">LINE: ${esc(c.line_id)}</span>` : ""}</div>
+            ${c.hours || c.note ? `<div class="muted">${esc([c.hours, c.note].filter(Boolean).join(" · "))}</div>` : ""}</div>`).join("")
+        : `<div class="muted">ยังไม่มีเบอร์ภายใน (ตั้งในโปรแกรม → สมุดผู้ติดต่อ → ไม่แสดงให้ลูกบ้าน)</div>`;
+    })
+    .catch((err) => (list.textContent = err.message));
+}
+
+// 2) โปรไฟล์ลูกบ้าน (ชื่อ · ความเกี่ยวข้อง · ซอย · การพักอาศัย · ประกาศขาย)
 let dirData = null;
 function viewDirectory() {
-  if (!me.staff) return `${msg()}<div class="card"><p class="muted">เฉพาะเจ้าหน้าที่/กรรมการนิติฯ ที่ผูก LINE แล้ว</p></div>`;
-  return `${msg()}${hero("directory", "สมุดโทรศัพท์ลูกบ้าน สำหรับงานนิติฯ เท่านั้นนะครับ", true)}<div class="card"><h2>สมุดโทรศัพท์ลูกบ้าน</h2>
-    <div class="muted">ข้อมูลส่วนบุคคล ใช้เพื่องานนิติฯ เท่านั้น · ระบบบันทึกการเปิดดูทุกครั้ง</div>
-    <input id="dirQ" placeholder="ค้นหา บ้านเลขที่ / ชื่อ / เบอร์" style="margin-top:8px" />
-    <div id="dirList" class="muted" style="margin-top:8px">กำลังโหลด…</div></div>`;
+  if (!me.staff) return staffOnly();
+  const pf = staffPerm("profiles");
+  const ph = staffPerm("res_phones");
+  if (!pf && !ph) return staffNoPerm("โปรไฟล์ลูกบ้าน");
+  const title = pf ? (ph ? "โปรไฟล์และเบอร์ลูกบ้าน" : "โปรไฟล์ลูกบ้าน") : "เบอร์ลูกบ้าน";
+  return `${msg()}${hero("directory", `${title} สำหรับงานนิติฯ เท่านั้นนะครับ`, true)}<div class="card"><h2>${title}</h2>
+    ${staffNote}
+    <input id="dirQ" placeholder="ค้นหา บ้านเลขที่ / ชื่อ${ph ? " / เบอร์" : ""}${pf ? " / ซอย / ประกาศขาย" : ""}" style="margin-top:8px" />
+    ${pf ? `<div class="seg" style="margin:8px 0 0"><button class="ghost" data-dirf="sale">เฉพาะประกาศขาย</button><button class="ghost" data-dirf="">ทั้งหมด</button></div>` : ""}
+    <div id="dirList" class="muted" style="margin-top:8px">กำลังโหลด…</div></div>${staffBack}`;
 }
 function bindDirectory() {
-  if (!me.staff) return;
+  if (!staffPerm("profiles") && !staffPerm("res_phones")) return;
   const list = document.getElementById("dirList");
   const q = document.getElementById("dirQ");
+  let onlySale = false;
   const draw = () => {
     const k = q.value.trim().toLowerCase();
-    const rows = (dirData ?? []).filter((h) => !k || h.house_no.toLowerCase().includes(k) || h.people.some((p) => (p.name || "").toLowerCase().includes(k) || String(p.mobile || "").replace(/\D/g, "").includes(k.replace(/\D/g, "") || "~")));
+    const sale = onlySale || /ขาย/.test(k);
+    const kd = k.replace(/\D/g, "");
+    const rows = (dirData ?? []).filter((h) => (!sale || h.for_sale) && (!k || /ขาย/.test(k) || h.house_no.toLowerCase().includes(k) || String(h.soi || "").toLowerCase().includes(k) || soiLabel(h.soi).toLowerCase().includes(k)
+      || h.people.some((p) => (p.name || "").toLowerCase().includes(k) || (kd.length >= 3 && String(p.mobile || "").replace(/\D/g, "").includes(kd)))));
     list.innerHTML = rows.length
-      ? rows.slice(0, 200).map((h) => `<div class="row" style="display:block"><b>บ้าน ${esc(h.house_no)}</b>${h.soi ? ` <span class="muted">${esc(soiLabel(h.soi))}</span>` : ""}
-        ${h.people.length ? h.people.map((p) => `<div style="display:flex;justify-content:space-between;gap:8px;margin-top:4px"><div>${esc(p.name)} <span class="muted">${esc(REL_TH[p.relation] ?? "")}</span></div>${p.mobile ? `<a class="callbtn" href="tel:${esc(tel(p.mobile))}">${esc(p.mobile)}</a>` : `<span class="muted">-</span>`}</div>`).join("") : `<div class="muted">ไม่มีข้อมูล</div>`}</div>`).join("")
+      ? `<div class="muted" style="margin-bottom:4px">${rows.length} หลัง</div>` + rows.slice(0, 200).map((h) => `<div class="row" style="display:block"><b>บ้าน ${esc(h.house_no)}</b>${h.soi ? ` <span class="muted">${esc(soiLabel(h.soi))}</span>` : ""}
+        <div style="margin-top:2px">${h.occupancy ? `<span class="badge">${esc(h.occupancy)}</span> ` : ""}${h.for_sale ? `<span class="badge b-warn">ประกาศขาย</span>` : ""}</div>
+        ${h.people.length ? h.people.map((p) => `<div style="display:flex;justify-content:space-between;gap:8px;margin-top:4px"><div>${esc(p.name)} <span class="muted">${esc(REL_TH[p.relation] ?? "")}</span></div>${p.mobile ? `<a class="callbtn" href="tel:${esc(tel(p.mobile))}">${esc(p.mobile)}</a>` : ""}</div>`).join("") : `<div class="muted">ไม่มีข้อมูลผู้อยู่อาศัย</div>`}</div>`).join("")
       : `<div class="muted">ไม่พบ</div>`;
   };
   q.oninput = draw;
+  document.querySelectorAll("[data-dirf]").forEach((b) => (b.onclick = () => {
+    onlySale = b.dataset.dirf === "sale";
+    document.querySelectorAll("[data-dirf]").forEach((x) => x.classList.toggle("ghost", x !== b));
+    draw();
+  }));
   if (dirData) return draw();
   api("directory", {})
     .then((r) => {
@@ -198,6 +266,165 @@ function bindDirectory() {
     })
     .catch((err) => (list.textContent = err.message));
 }
+
+// 3) Dashboard ยอดค้างชำระรายบ้าน
+function viewStaffDebt() {
+  if (!me.staff) return staffOnly();
+  if (!staffPerm("debt")) return staffNoPerm("ยอดค้างชำระ");
+  return `${msg()}${hero("balance", "สรุป<b>ยอดค้างชำระ</b>รายบ้านครับ", true)}<div id="sdBox"><div class="card muted">กำลังโหลด…</div></div>${staffBack}`;
+}
+function bindStaffDebt() {
+  const box = document.getElementById("sdBox");
+  if (!box) return;
+  api("staffData", { kind: "debt" })
+    .then((r) => {
+      const b = r.board || { houses: [] };
+      const hs = b.houses || [];
+      const grp = (n) => hs.filter((h) => (n === 3 ? h.overdue_count >= 3 : h.overdue_count === n)).length;
+      box.innerHTML = `<div class="card"><h2>ภาพรวม</h2>${staffNote}
+          <div class="grid2" style="margin-top:8px">
+            <div class="kpi"><span>บ้านที่มียอดค้าง</span><b>${hs.length} หลัง</b></div>
+            <div class="kpi"><span>ยอดค้างรวม</span><b>${baht(b.total)}</b></div>
+            <div class="kpi"><span>ค้าง 1 เดือน</span><b>${grp(1)} หลัง</b></div>
+            <div class="kpi"><span>ค้าง 2 เดือน</span><b>${grp(2)} หลัง</b></div>
+            <div class="kpi bad"><span>ค้าง 3 เดือนขึ้นไป</span><b>${grp(3)} หลัง</b></div>
+            <div class="kpi"><span>ยังไม่เกินกำหนด</span><b>${grp(0)} หลัง</b></div>
+          </div>
+          <div class="muted" style="margin-top:6px">ข้อมูล ณ ${esc(thDate(b.as_of))}</div></div>
+        <div class="card"><h2>รายบ้าน</h2><input id="sdQ" placeholder="ค้นหาบ้านเลขที่" />
+          <div id="sdList" style="margin-top:8px"></div></div>`;
+      const q = document.getElementById("sdQ");
+      const draw = () => {
+        const k = q.value.trim();
+        const rows = hs.filter((h) => !k || h.house_no.includes(k));
+        document.getElementById("sdList").innerHTML = rows.length
+          ? rows.map((h) => `<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><b>บ้าน ${esc(h.house_no)}</b><b>${baht(h.outstanding)}</b></div>
+              <div class="muted">${h.overdue_count ? `ค้าง ${h.overdue_count} เดือน` : "ยังไม่เกินกำหนด"}${h.months.length ? `: ${esc(h.months.join(", "))}` : ""}${h.opening ? ` · ยอดยกมา ${baht(h.opening.amount)}${h.opening.months ? ` (${h.opening.months} เดือน)` : ""}` : ""}</div></div>`).join("")
+          : `<div class="muted">ไม่มีบ้านที่มียอดค้าง</div>`;
+      };
+      q.oninput = draw;
+      draw();
+    })
+    .catch((err) => (box.innerHTML = `<div class="alert err">${esc(err.message)}</div>`));
+}
+
+// 4) Dashboard สรุปรายเดือน
+function viewStaffMonthly() {
+  if (!me.staff) return staffOnly();
+  if (!staffPerm("monthly")) return staffNoPerm("สรุปรายเดือน");
+  return `${msg()}${hero("receipts", "สรุป<b>ค่าส่วนกลางรายเดือน</b> จ่ายแล้วกี่หลัง ค้างกี่หลังครับ", true)}<div id="smBox"><div class="card muted">กำลังโหลด…</div></div>${staffBack}`;
+}
+function bindStaffMonthly() {
+  const box = document.getElementById("smBox");
+  if (!box) return;
+  api("staffData", { kind: "monthly" })
+    .then((r) => {
+      const b = r.board || { months: [] };
+      const ms = b.months || [];
+      if (!ms.length) return (box.innerHTML = `<div class="card"><p class="muted">ยังไม่มีการออกยอดค่าส่วนกลาง</p></div>`);
+      const m0 = ms[0];
+      const pct = (n) => (m0.billed ? Math.round((n * 100) / m0.billed) : 0);
+      box.innerHTML = `<div class="card"><h2>${esc(m0.label)}</h2>${staffNote}
+          <div class="bar" style="margin-top:8px"><i class="ok" style="width:${pct(m0.full)}%"></i><i class="part" style="width:${pct(m0.partial)}%"></i><i class="bad" style="width:${pct(m0.unpaid)}%"></i></div>
+          <div class="grid2" style="margin-top:8px">
+            <div class="kpi"><span>ออกยอด</span><b>${m0.billed} หลัง</b></div>
+            <div class="kpi ok"><span>จ่ายครบ</span><b>${m0.full} หลัง</b></div>
+            <div class="kpi"><span>จ่ายบางส่วน</span><b>${m0.partial} หลัง</b></div>
+            <div class="kpi bad"><span>ค้างจ่าย</span><b>${m0.unpaid} หลัง</b></div>
+            <div class="kpi"><span>รอชำระ (ยังไม่เกินกำหนด)</span><b>${m0.due} หลัง</b></div>
+            <div class="kpi"><span>รับแล้ว / เรียกเก็บ</span><b>${baht(m0.paid)} / ${baht(m0.amount)}</b></div>
+          </div>
+          <div class="muted" style="margin-top:6px">ทั้งหมด ${b.houses} หลัง · ข้อมูล ณ ${esc(thDate(b.as_of))}</div></div>
+        <div class="card"><h2>ย้อนหลัง</h2>
+          <div style="overflow:auto"><table class="mtbl"><thead><tr><th>เดือน</th><th>ออกยอด</th><th>ครบ</th><th>บางส่วน</th><th>ค้าง</th><th>ค้าง (บาท)</th></tr></thead>
+          <tbody>${ms.map((m) => `<tr><td>${esc(m.label)}</td><td>${m.billed}</td><td>${m.full}</td><td>${m.partial}</td><td>${m.unpaid}</td><td>${baht(m.outstanding)}</td></tr>`).join("")}</tbody></table></div></div>`;
+    })
+    .catch((err) => (box.innerHTML = `<div class="alert err">${esc(err.message)}</div>`));
+}
+
+// 5) อนุมัติผ่าน LINE (มีผลในรอบซิงก์ · กติกาเดียวกับในโปรแกรม)
+let apprData = null;
+function viewStaffApprovals() {
+  if (!me.staff) return staffOnly();
+  if (!staffPerm("approve")) return staffNoPerm("คิวอนุมัติ");
+  return `${msg()}${hero("sign", "คำขอที่<b>รออนุมัติ</b>ครับ กดแล้วจะมีผลในรอบซิงก์ถัดไป", true)}<div id="saBox"><div class="card muted">กำลังโหลด…</div></div>${staffBack}`;
+}
+const DEC_TH = { APPROVE: "อนุมัติ", RETURN: "ส่งกลับแก้ไข", REJECT: "ไม่อนุมัติ" };
+function bindStaffApprovals() {
+  const box = document.getElementById("saBox");
+  if (!box) return;
+  const draw = () => {
+    const items = apprData.items || [];
+    const recent = apprData.recent || [];
+    box.innerHTML = (items.length
+      ? items.map((a) => `<div class="card appr" data-id="${a.id}">
+          <div style="display:flex;justify-content:space-between;gap:8px"><span class="badge">${esc(a.label)}</span><span class="muted">#${a.id}</span></div>
+          <h2 style="margin-top:6px">${esc(a.title)}</h2>
+          <div class="muted">ผู้ส่ง ${esc(a.requester)} · ${esc(thDateTime(a.requested_at))}${a.required > 1 ? ` · ต้องอนุมัติ ${a.required} คน (ได้แล้ว ${a.approvals})` : ""}</div>
+          ${a.reason ? `<div class="muted">เหตุผลที่ส่ง: ${esc(a.reason)}</div>` : ""}
+          ${(a.summary || []).length ? `<div class="kv">${a.summary.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>` : `<div class="muted" style="margin-top:6px">ดูรายละเอียดเต็มได้ในโปรแกรมนิติฯ</div>`}
+          ${(a.files || []).length ? `<div style="margin-top:8px">${a.files.map((f) => `<button class="ghost afile" data-req="${a.id}" data-doc="${f.doc_id}" ${f.ready ? "" : "disabled"} style="width:auto;margin:2px 4px 2px 0;padding:6px 12px">📎 ${esc(f.name)}${f.ready ? "" : " (รอซิงก์)"}</button>`).join("")}</div>` : ""}
+          ${a.sent
+            ? `<div class="alert info" style="margin-top:10px">ส่งผลการพิจารณาแล้ว — รอซิงก์รอบถัดไป</div>`
+            : `<label style="margin-top:10px">เหตุผล${a.approve_reason_required ? " (จำเป็นทุกกรณี)" : " (จำเป็นเมื่อส่งกลับ/ไม่อนุมัติ)"}</label>
+              <textarea class="areason" rows="2" maxlength="500"></textarea>
+              <div class="grid3" style="margin-top:8px">
+                <button class="adec" data-dec="APPROVE">อนุมัติ</button>
+                <button class="ghost adec" data-dec="RETURN">ส่งกลับ</button>
+                <button class="ghost danger adec" data-dec="REJECT">ไม่อนุมัติ</button>
+              </div>`}
+        </div>`).join("")
+      : `<div class="card">${hero("success", "ไม่มีคำขอที่รอคุณอนุมัติครับ", true)}</div>`)
+      + (recent.length ? `<div class="card"><h2>ที่ส่งล่าสุด</h2>${recent.map((x) => `<div class="row" style="display:block"><b>#${esc(x.request_id)}</b> ${esc(x.decision)} <span class="badge ${x.status === "DONE" ? "b-ok" : x.status === "NEW" ? "b-warn" : "b-bad"}">${x.status === "NEW" ? "รอซิงก์" : x.status === "DONE" ? "สำเร็จ" : "ไม่สำเร็จ"}</span><div class="muted">${esc(thDateTime(x.created_at))}${x.note ? ` · ${esc(x.note)}` : ""}</div></div>`).join("")}</div>` : "");
+    box.querySelectorAll(".afile").forEach((b) => (b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const r = await api("staffFile", { request_id: Number(b.dataset.req), doc_id: Number(b.dataset.doc) });
+        await showFile(r.base64, r.mime, r.name);
+      } catch (err) {
+        setFlash("err", err.message);
+        render();
+      }
+      b.disabled = false;
+    }));
+    box.querySelectorAll(".adec").forEach((b) => (b.onclick = async () => {
+      const card = b.closest(".appr");
+      const a = items.find((x) => String(x.id) === card.dataset.id);
+      const reason = card.querySelector(".areason").value.trim();
+      const dec = b.dataset.dec;
+      if ((dec !== "APPROVE" || a.approve_reason_required) && !reason) {
+        card.querySelector(".areason").focus();
+        return setFlash("err", dec === "APPROVE" ? "การอนุมัติคำขอประเภทนี้ต้องระบุเหตุผล" : "การส่งกลับหรือไม่อนุมัติต้องระบุเหตุผล"), render();
+      }
+      if (!confirm(`${DEC_TH[dec]}คำขอ #${a.id}?\n${a.title}`)) return;
+      card.querySelectorAll("button").forEach((x) => (x.disabled = true));
+      try {
+        await api("staffDecide", { request_id: a.id, version: a.version, decision: dec, reason });
+        setFlash("ok", `ส่งผล "${DEC_TH[dec]}" คำขอ #${a.id} แล้ว — มีผลเมื่อนิติฯ ซิงก์รอบถัดไป`);
+      } catch (err) {
+        setFlash("err", err.message);
+      }
+      apprData = null;
+      await load();
+      render();
+    }));
+  };
+  if (apprData) return draw();
+  api("staffApprovals", {})
+    .then((r) => {
+      apprData = r;
+      draw();
+    })
+    .catch((err) => (box.innerHTML = `<div class="alert err">${esc(err.message)}</div>`));
+}
+const STAFF_VIEWS = {
+  staff: [viewStaff, () => {}],
+  directory: [viewDirectory, bindDirectory],
+  "staff-phones": [viewStaffPhones, bindStaffPhones],
+  "staff-debt": [viewStaffDebt, bindStaffDebt],
+  "staff-monthly": [viewStaffMonthly, bindStaffMonthly],
+  "staff-approvals": [viewStaffApprovals, bindStaffApprovals],
+};
 const REL_TH = { OWNER: "เจ้าของ", RESIDENT: "ผู้พักอาศัย", TENANT: "ผู้เช่า", CONTACT: "ผู้ติดต่อ" };
 
 // ───────────── views ─────────────
@@ -1973,10 +2200,12 @@ function render() {
     window.__scrollStars = true;
     v = "profile";
   }
-  if (v === "directory" && me.staff) {
+  if (STAFF_VIEWS[v] && me.staff) {
     nav.classList.toggle("hidden", !me.houses.length);
-    $app.innerHTML = viewDirectory() + FOOT;
-    bindDirectory();
+    if (v === "staff-approvals" && !document.getElementById("saBox")) apprData = null; // เปิดใหม่ → โหลดคิวล่าสุด
+    $app.innerHTML = STAFF_VIEWS[v][0]() + FOOT;
+    STAFF_VIEWS[v][1]();
+    nav.querySelectorAll("a").forEach((a) => a.classList.remove("on"));
   } else if (!me.houses.length || v === "link") {
     nav.classList.toggle("hidden", !me.houses.length);
     $app.innerHTML = viewLink(me.houses.length > 0) + FOOT;

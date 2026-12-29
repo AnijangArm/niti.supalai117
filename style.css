@@ -167,3 +167,19 @@ main a:not([class]) { color:var(--teal); font-weight:600; }
 .rcv.ok { background:var(--teal-soft); color:#1f6b4d; }
 .rcv.warn { background:#fff4e0; color:#7a4a00; }
 .rcv.bad { background:#fdecea; color:#e51c23; border:1px solid #e51c23; font-weight:700; }
+/* เมนูเจ้าหน้าที่: Dashboard / คิวอนุมัติ */
+.kpi { background:var(--bg); border-radius:14px; padding:8px 10px; }
+.kpi span { display:block; font-size:12px; color:var(--muted); }
+.kpi b { font-family:'Mali'; font-size:17px; color:var(--navy); }
+.kpi.ok b { color:var(--teal); } .kpi.bad b { color:var(--danger); }
+.bar { display:flex; height:14px; border-radius:99px; overflow:hidden; background:#eef0f3; }
+.bar i { display:block; height:100%; } .bar i.ok { background:#2e9e6b; } .bar i.part { background:#f0b43c; } .bar i.bad { background:#e05a5a; }
+.mtbl { width:100%; border-collapse:collapse; font-size:13px; white-space:nowrap; }
+.mtbl th, .mtbl td { padding:6px 6px; border-bottom:1px solid var(--line); text-align:right; }
+.mtbl th:first-child, .mtbl td:first-child { text-align:left; }
+.mtbl th { color:var(--muted); font-weight:normal; }
+.kv { margin-top:8px; background:var(--bg); border-radius:14px; padding:6px 10px; }
+.kv > div { display:flex; justify-content:space-between; gap:10px; padding:4px 0; border-bottom:1px dashed var(--line); font-size:14px; }
+.kv > div:last-child { border-bottom:0; }
+.kv span { color:var(--muted); flex:none; max-width:45%; } .kv b { text-align:right; font-weight:600; word-break:break-word; }
+.grid3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; } .grid3 button { margin:0; padding-left:4px; padding-right:4px; }
