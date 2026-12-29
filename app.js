@@ -365,9 +365,10 @@ function bindStaffApprovals() {
           ${a.reason ? `<div class="muted">เหตุผลที่ส่ง: ${esc(a.reason)}</div>` : ""}
           ${(a.summary || []).length ? `<div class="kv">${a.summary.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>` : `<div class="muted" style="margin-top:6px">ดูรายละเอียดเต็มได้ในโปรแกรมนิติฯ</div>`}
           ${(a.files || []).length ? `<div style="margin-top:8px">${a.files.map((f) => `<button class="ghost afile" data-req="${a.id}" data-doc="${f.doc_id}" ${f.ready ? "" : "disabled"} style="width:auto;margin:2px 4px 2px 0;padding:6px 12px">📎 ${esc(f.name)}${f.ready ? "" : " (รอซิงก์)"}</button>`).join("")}</div>` : ""}
+          ${a.own && !a.sent ? `<div class="alert info" style="margin-top:10px">คำขอนี้คุณเป็นผู้ส่ง — Super Admin อนุมัติเองได้ ต้องระบุเหตุผล</div>` : ""}
           ${a.sent
             ? `<div class="alert info" style="margin-top:10px">ส่งผลการพิจารณาแล้ว — รอซิงก์รอบถัดไป</div>`
-            : `<label style="margin-top:10px">เหตุผล${a.approve_reason_required ? " (จำเป็นทุกกรณี)" : " (จำเป็นเมื่อส่งกลับ/ไม่อนุมัติ)"}</label>
+            : `<label style="margin-top:10px">เหตุผล${a.approve_reason_required || a.own ? " (จำเป็นทุกกรณี)" : " (จำเป็นเมื่อส่งกลับ/ไม่อนุมัติ)"}</label>
               <textarea class="areason" rows="2" maxlength="500"></textarea>
               <div class="grid3" style="margin-top:8px">
                 <button class="adec" data-dec="APPROVE">อนุมัติ</button>
@@ -398,7 +399,7 @@ function bindStaffApprovals() {
       const a = items.find((x) => String(x.id) === card.dataset.id);
       const reason = card.querySelector(".areason").value.trim();
       const dec = b.dataset.dec;
-      if ((dec !== "APPROVE" || a.approve_reason_required) && !reason) {
+      if ((dec !== "APPROVE" || a.approve_reason_required || a.own) && !reason) {
         card.querySelector(".areason").focus();
         return setFlash("err", dec === "APPROVE" ? "การอนุมัติคำขอประเภทนี้ต้องระบุเหตุผล" : "การส่งกลับหรือไม่อนุมัติต้องระบุเหตุผล"), render();
       }
