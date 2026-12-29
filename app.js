@@ -148,6 +148,7 @@ function bindHouseSelect() {
 // ───────────── เจ้าหน้าที่/กรรมการนิติฯ ─────────────
 // สิทธิ์แยกรายคน (Admin ตั้งในโปรแกรม → LINE OA → LINE เจ้าหน้าที่ · ค่าเริ่มต้นปิดทั้งหมด)
 const STAFF_TILES = [
+  { perm: "inbox", v: "staff-inbox", pose: "discount", t: "คำขอส่วนลด", s: "ส่งเข้าอนุมัติ (Admin)" },
   { perm: "approve", v: "staff-approvals", pose: "sign", t: "อนุมัติคำขอ", s: "คิวอนุมัติของนิติฯ" },
   { perm: "debt", v: "staff-debt", pose: "balance", t: "ยอดค้างชำระ", s: "รายบ้าน · เดือนที่ค้าง" },
   { perm: "monthly", v: "staff-monthly", pose: "receipts", t: "สรุปรายเดือน", s: "จ่ายแล้ว · ค้างกี่หลัง" },
@@ -158,7 +159,7 @@ const STAFF_TILES = [
 const staffPerm = (k) => !!me.staff?.perms?.[k];
 function staffCard() {
   if (me.staff) {
-    const n = Number(me.staff.approvals || 0);
+    const n = Number(me.staff.approvals || 0) + Number(me.staff.inbox || 0);
     return `<div class="card"><h2>สำหรับเจ้าหน้าที่นิติฯ</h2><div class="muted">ผูกกับบัญชี ${esc(me.staff.name)}</div>
       <button onclick="location.hash='#staff'">เมนูเจ้าหน้าที่${n ? ` <span class="badge b-bad">${n}</span>` : ""}</button></div>`;
   }
@@ -195,7 +196,7 @@ function viewStaff() {
   const n = Number(me.staff.approvals || 0);
   return `${msg()}${hero("admin", `สวัสดีครับคุณ<b>${esc(me.staff.name)}</b> เมนูสำหรับเจ้าหน้าที่/กรรมการนิติฯ ครับ`)}
     ${tiles.length
-      ? `<div class="tiles">${tiles.map((t) => `<a class="tile" href="#${t.v}">${mImg(t.pose)}<div><b>${t.t}${t.perm === "approve" && n ? ` <span class="badge b-bad">${n}</span>` : ""}</b><span>${t.s}</span></div></a>`).join("")}</div>`
+      ? `<div class="tiles">${tiles.map((t) => { const c = t.perm === "approve" ? n : t.perm === "inbox" ? Number(me.staff.inbox || 0) : 0; return `<a class="tile" href="#${t.v}">${mImg(t.pose)}<div><b>${t.t}${c ? ` <span class="badge b-bad">${c}</span>` : ""}</b><span>${t.s}</span></div></a>`; }).join("")}</div>`
       : `<div class="card"><p class="muted">บัญชีนี้ยังไม่ได้รับสิทธิ์ดูข้อมูลใดในเมนูเจ้าหน้าที่ — ติดต่อแอดมินนิติฯ เพื่อเปิดสิทธิ์</p></div>`}
     <div class="card">${staffNote}</div>`;
 }
@@ -422,7 +423,80 @@ function bindStaffApprovals() {
     })
     .catch((err) => (box.innerHTML = `<div class="alert err">${esc(err.message)}</div>`));
 }
+// 7) Admin: คำขอส่วนลดจากลูกบ้าน → ส่งเข้าอนุมัติ / ไม่รับคำขอ (มีผลในรอบซิงก์)
+let inboxData = null;
+function viewStaffInbox() {
+  if (!me.staff) return staffOnly();
+  if (!staffPerm("inbox")) return staffNoPerm("คำขอส่วนลดที่รอส่งเข้าอนุมัติ");
+  return `${msg()}${hero("discount", "คำขอ<b>ส่วนลดทำตามระเบียบ</b>จากลูกบ้าน ตรวจแบบฟอร์มแล้วส่งเข้าอนุมัติได้เลยครับ", true)}<div id="siBox"><div class="card muted">กำลังโหลด…</div></div>${staffBack}`;
+}
+function bindStaffInbox() {
+  const box = document.getElementById("siBox");
+  if (!box) return;
+  const draw = () => {
+    const items = inboxData.items || [];
+    const p = inboxData.period || { from: "", to: "" };
+    const recent = inboxData.recent || [];
+    box.innerHTML = (items.length
+      ? `<div class="card"><div class="muted">รอส่งเข้าอนุมัติ ${items.filter((x) => !x.sent).length} รายการ · ผู้อนุมัติ (คนละคนกับผู้ส่ง) จะอนุมัติในคิวอนุมัติ</div></div>` + items.map((x) => `<div class="card inb" data-src="${esc(x.source_id)}">
+          <div style="display:flex;justify-content:space-between;gap:8px"><b>บ้าน ${esc(x.house_no)}</b><span class="muted">${esc(thDateTime(x.submitted_at))}</span></div>
+          <div class="muted" style="white-space:pre-wrap;margin-top:4px">${esc(x.detail)}</div>
+          <div style="margin-top:4px"><span class="badge">${x.sign_mode === "SIGNED" ? "เซ็นบนมือถือ" : x.sign_mode === "UPLOAD" ? "พิมพ์เซ็นแล้วอัปโหลด" : "แบบคำขอ"}</span></div>
+          ${x.has_file ? `<button class="ghost ifile" style="width:auto;margin-top:8px;padding:6px 12px">📎 เปิดแบบฟอร์มที่แนบ</button>` : ""}
+          ${x.sent
+            ? `<div class="alert info" style="margin-top:10px">ส่งคำสั่ง "${x.sent_action === "REJECT" ? "ไม่รับคำขอ" : "ส่งเข้าอนุมัติ"}" แล้ว — รอซิงก์รอบถัดไป</div>`
+            : `<div class="grid2" style="margin-top:10px"><div><label>มีผลตั้งแต่</label><input type="date" class="ifrom" value="${esc(p.from)}" /></div><div><label>ถึง (ไม่บังคับ)</label><input type="date" class="ito" value="${esc(p.to)}" /></div></div>
+              <label>หมายเหตุ / เหตุผล</label><textarea class="inote" rows="2" maxlength="300" placeholder="ถึงผู้อนุมัติ · ถ้าไม่รับคำขอ ข้อความนี้จะแจ้งลูกบ้าน"></textarea>
+              <div class="grid2" style="margin-top:8px"><button class="iact" data-act="SUBMIT">ส่งเข้าอนุมัติ</button><button class="ghost danger iact" data-act="REJECT">ไม่รับคำขอ</button></div>`}
+        </div>`).join("")
+      : `<div class="card">${hero("success", "ไม่มีคำขอส่วนลดที่รอส่งเข้าอนุมัติครับ", true)}</div>`)
+      + (recent.length ? `<div class="card"><h2>ที่ส่งล่าสุด</h2>${recent.map((r) => `<div class="row" style="display:block"><b>บ้าน ${esc(r.house_no)}</b> ${esc(r.action)} <span class="badge ${r.status === "DONE" ? "b-ok" : r.status === "NEW" ? "b-warn" : "b-bad"}">${r.status === "NEW" ? "รอซิงก์" : r.status === "DONE" ? "สำเร็จ" : "ไม่สำเร็จ"}</span><div class="muted">${esc(thDateTime(r.created_at))}${r.note ? ` · ${esc(r.note)}` : ""}</div></div>`).join("")}</div>` : "");
+    box.querySelectorAll(".ifile").forEach((b) => (b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const r = await api("staffInboxFile", { source_id: b.closest(".inb").dataset.src });
+        await showFile(r.base64, r.mime, r.name);
+      } catch (err) {
+        setFlash("err", err.message);
+        render();
+      }
+      b.disabled = false;
+    }));
+    box.querySelectorAll(".iact").forEach((b) => (b.onclick = async () => {
+      const card = b.closest(".inb");
+      const x = items.find((i) => String(i.source_id) === card.dataset.src);
+      const act = b.dataset.act;
+      const note = card.querySelector(".inote").value.trim();
+      const from = card.querySelector(".ifrom").value;
+      const to = card.querySelector(".ito").value;
+      if (act === "REJECT" && !note) {
+        card.querySelector(".inote").focus();
+        return setFlash("err", "ระบุเหตุผลที่ไม่รับคำขอ (ข้อความนี้จะแจ้งลูกบ้าน)"), render();
+      }
+      if (act === "SUBMIT" && !from) return setFlash("err", "ระบุวันที่เริ่มมีผล"), render();
+      if (!confirm(act === "SUBMIT" ? `ส่งคำขอส่วนลดบ้าน ${x.house_no} เข้าอนุมัติ?\nมีผลตั้งแต่ ${thDate(from)}${to ? ` ถึง ${thDate(to)}` : ""}` : `ไม่รับคำขอส่วนลดบ้าน ${x.house_no}?`)) return;
+      card.querySelectorAll("button").forEach((y) => (y.disabled = true));
+      try {
+        await api("staffInboxAct", { source_id: x.source_id, op: act, effective_from: from, effective_to: to, note });
+        setFlash("ok", `ส่งคำสั่ง "${act === "SUBMIT" ? "ส่งเข้าอนุมัติ" : "ไม่รับคำขอ"}" บ้าน ${x.house_no} แล้ว — มีผลเมื่อนิติฯ ซิงก์รอบถัดไป`);
+      } catch (err) {
+        setFlash("err", err.message);
+      }
+      inboxData = null;
+      await load();
+      render();
+    }));
+  };
+  if (inboxData) return draw();
+  api("staffInbox", {})
+    .then((r) => {
+      inboxData = r;
+      draw();
+    })
+    .catch((err) => (box.innerHTML = `<div class="alert err">${esc(err.message)}</div>`));
+}
 const STAFF_VIEWS = {
+  "staff-inbox": [viewStaffInbox, bindStaffInbox],
   staff: [viewStaff, () => {}],
   directory: [viewDirectory, bindDirectory],
   "staff-phones": [viewStaffPhones, bindStaffPhones],
@@ -2216,6 +2290,7 @@ function render() {
   if (STAFF_VIEWS[v] && me.staff) {
     nav.classList.toggle("hidden", !me.houses.length);
     if (v === "staff-approvals" && !document.getElementById("saBox")) apprData = null; // เปิดใหม่ → โหลดคิวล่าสุด
+    if (v === "staff-inbox" && !document.getElementById("siBox")) inboxData = null;
     $app.innerHTML = STAFF_VIEWS[v][0]() + FOOT;
     STAFF_VIEWS[v][1]();
     nav.querySelectorAll("a").forEach((a) => a.classList.remove("on"));
