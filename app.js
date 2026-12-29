@@ -375,6 +375,11 @@ function bindStaffApprovals() {
               </div>`}
         </div>`).join("")
       : `<div class="card">${hero("success", "ไม่มีคำขอที่รอคุณอนุมัติครับ", true)}</div>`)
+      + (apprData.inbox && (apprData.inbox.requests || apprData.inbox.payments)
+        ? `<div class="card"><h2>รอนิติฯ ตรวจในโปรแกรม</h2><div class="muted">คำขอจากลูกบ้านที่เจ้าหน้าที่ยังไม่ได้ตรวจและส่งเข้าคิวอนุมัติ — จะแสดงในหน้านี้เมื่อส่งเข้าคิวแล้ว</div>
+            <div class="grid2" style="margin-top:8px"><div class="kpi"><span>คำขอจากลูกบ้าน</span><b>${apprData.inbox.requests} รายการ</b></div><div class="kpi"><span>ในนั้นเป็นคำขอส่วนลด</span><b>${apprData.inbox.discount} รายการ</b></div>
+            ${apprData.inbox.payments ? `<div class="kpi"><span>แจ้งชำระรอตรวจ</span><b>${apprData.inbox.payments} รายการ</b></div>` : ""}</div></div>`
+        : "")
       + (recent.length ? `<div class="card"><h2>ที่ส่งล่าสุด</h2>${recent.map((x) => `<div class="row" style="display:block"><b>#${esc(x.request_id)}</b> ${esc(x.decision)} <span class="badge ${x.status === "DONE" ? "b-ok" : x.status === "NEW" ? "b-warn" : "b-bad"}">${x.status === "NEW" ? "รอซิงก์" : x.status === "DONE" ? "สำเร็จ" : "ไม่สำเร็จ"}</span><div class="muted">${esc(thDateTime(x.created_at))}${x.note ? ` · ${esc(x.note)}` : ""}</div></div>`).join("")}</div>` : "");
     box.querySelectorAll(".afile").forEach((b) => (b.onclick = async () => {
       b.disabled = true;
@@ -2090,7 +2095,15 @@ function viewPayHub(tab) {
   ]
     .map(([k, t]) => `<a class="tab${k === tab ? " on" : ""}" href="#${k}">${t}</a>`)
     .join("")}</div>`;
-  return `${pageHead("แจ้งชำระ", "ดูยอด โอนแล้วแนบสลิป และดูใบเสร็จ", null, "peach")}${tabs}${financeLocked() ? viewFinanceSoon() : testerNote() + PAY_TABS[tab][0]()}`;
+  return `${pageHead("แจ้งชำระ", "ดูยอด โอนแล้วแนบสลิป และดูใบเสร็จ", null, "peach")}${tabs}${financeLocked() ? viewFinanceSoon() : testerNote() + (payNeedsProfile(tab) ? viewPayNeedProfile() : PAY_TABS[tab][0]())}`;
+}
+/** เจ้าของบ้าน (ผู้ติดต่อหลัก) ต้องกรอกโปรไฟล์ก่อนแจ้งชำระ — ดูยอด/ใบเสร็จได้ตามปกติ */
+const payNeedsProfile = (tab) => tab === "pay" && isOwnerLine() && !ownerView();
+function viewPayNeedProfile() {
+  return `${msg()}<div class="card" id="needProfile"><h2>กรอกโปรไฟล์ก่อนแจ้งชำระ</h2>
+    ${hero("profile", "ก่อนแจ้งชำระ กรอก<b>ข้อมูลเจ้าของบ้าน</b>ในโปรไฟล์ก่อนนะครับ ใช้ออกใบเสร็จให้ถูกต้อง ใช้เวลาไม่ถึง 1 นาที")}
+    <button onclick="window.__openProfileForm=true;location.hash='#profile'">แก้ไขโปรไฟล์</button>
+  </div>`;
 }
 // ───── แบบฟอร์ม (เมนูรวม): ขอส่วนลดค่าส่วนกลาง · แจ้งการก่อสร้าง/ตกแต่ง/ต่อเติม ─────
 const CONSTR_FORM_URL = () => new URL("construction-form.pdf", location.href).href;
@@ -2215,7 +2228,7 @@ function render() {
     let navKey;
     if (PAY_TABS[v]) {
       $app.innerHTML = viewPayHub(v) + FOOT;
-      if (!financeLocked()) PAY_TABS[v][1]();
+      if (!financeLocked() && !payNeedsProfile(v)) PAY_TABS[v][1]();
       navKey = "pay";
     } else if (v.startsWith("news-")) {
       $app.innerHTML = viewNews(v.slice(5)) + FOOT;
