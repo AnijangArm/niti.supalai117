@@ -795,7 +795,7 @@ function viewPay() {
         <label class="radio ${m6 ? "" : "off"}"><input type="radio" name="plan" value="M6" ${m6 ? "" : "disabled"} /> ราย 6 เดือน</label>
         <label class="radio ${m12 ? "" : "off"}"><input type="radio" name="plan" value="M12" ${m12 ? "" : "disabled"} /> รายปี</label>
       </div>
-      ${m6 || m12 ? "" : `<div class="muted">ราย 6 เดือน / รายปี เลือกได้ช่วง ${esc(me.village?.plan_window_text || "25 ธ.ค.–15 ม.ค. และ 25 มิ.ย.–15 ก.ค.")}</div>`}
+      ${m6 || m12 ? "" : `<div class="muted">ราย 6 เดือน / รายปี เลือกได้ช่วง ${esc(me.village?.plan_window_text || "25 ธ.ค.–15 ม.ค. และ 25 มิ.ย.–15 ก.ค.")}${me.village?.plan_due_text ? ` · ครบกำหนด 6 เดือน ${esc(me.village.plan_due_text.m6)} · รายปี ${esc(me.village.plan_due_text.m12)}` : ""}</div>`}
       <label>รายการที่ชำระ <span class="muted" style="font-weight:normal">(ต้องเลือกรายการเก่าก่อน)</span></label>
       <div id="itemsBox"></div>
       <div id="ontop"></div>
@@ -868,7 +868,7 @@ function renderItems() {
     box.innerHTML = `<div class="muted">ไม่มีรายการที่ต้องชำระ</div>`;
   } else {
     box.innerHTML = list.map((it, i) => `<label class="pick" for="pi${i}"><input type="checkbox" class="pitem round" id="pi${i}" data-i="${i}" ${i === 0 ? "checked" : i > 1 ? "disabled" : ""} />
-      <span class="ptext">${esc(it.label)}${it.isBlock ? `<span class="muted"> · ลด ${Number(it.discount_pct)}%</span>` : ""}${it.compliance ? ` <span class="tag">ส่วนลดระเบียบ</span>` : ""}${Number(it.credit_used) > 0 ? `<br><span class="muted">หักเครดิตแล้ว ${baht(it.credit_used)} บาท</span>` : ""}</span><b>${baht(it.amount)}</b></label>`).join("") +
+      <span class="ptext">${esc(it.label)}${it.isBlock ? `<span class="muted"> · ลด ${Number(it.discount_pct)}%${it.due ? ` · ครบกำหนด ${esc(thDate(it.due))}` : ""}</span>` : ""}${it.compliance ? ` <span class="tag">ส่วนลดระเบียบ</span>` : ""}${Number(it.credit_used) > 0 ? `<br><span class="muted">หักเครดิตแล้ว ${baht(it.credit_used)} บาท</span>` : ""}</span><b>${baht(it.amount)}</b></label>`).join("") +
       (list.length > 1 ? `<button class="ghost" id="btnAll" style="margin-top:6px">เลือกทั้งหมด</button>` : "");
     const boxes = [...box.querySelectorAll(".pitem")];
     boxes.forEach((c, i) => (c.onchange = () => {
