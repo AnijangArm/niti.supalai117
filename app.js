@@ -979,6 +979,7 @@ async function readSlip(file) {
       receiver = checkReceiver(r.data.text, {
         accounts: (me.banks ?? []).map((b) => b.account_no),
         names: [...(me.banks ?? []).map((b) => b.account_name), ...(me.village?.slip_names ?? [])],
+        prefixes: me.village?.slip_prefixes ?? [],
       });
     }
     const v = mergeSlip(ocr, qr);
