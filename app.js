@@ -864,12 +864,14 @@ function renderQr(total) {
 function renderItems() {
   const list = payList(payPlan());
   const box = document.getElementById("itemsBox");
+  // รายเดือน: แสดงเฉพาะบิลที่ออกแล้วและยังไม่ชำระครบ · ชำระล่วงหน้าได้เฉพาะราย 6 เดือน / รายปี
+  const advHint = payPlan() === "M1" ? `<div class="muted" style="margin-top:6px">ต้องการชำระล่วงหน้า เลือกแผนราย 6 เดือนหรือรายปี (ในช่วงที่เปิดให้เลือก)</div>` : "";
   if (!list.length) {
-    box.innerHTML = `<div class="muted">ไม่มีรายการที่ต้องชำระ</div>`;
+    box.innerHTML = `<div class="muted">ไม่มียอดที่ต้องชำระ</div>${advHint}`;
   } else {
     box.innerHTML = list.map((it, i) => `<label class="pick" for="pi${i}"><input type="checkbox" class="pitem round" id="pi${i}" data-i="${i}" ${i === 0 ? "checked" : i > 1 ? "disabled" : ""} />
       <span class="ptext">${esc(it.label)}${it.isBlock ? `<span class="muted"> · ลด ${Number(it.discount_pct)}%${it.due ? ` · ครบกำหนด ${esc(thDate(it.due))}` : ""}</span>` : ""}${it.compliance ? ` <span class="tag">ส่วนลดระเบียบ</span>` : ""}${Number(it.credit_used) > 0 ? `<br><span class="muted">หักเครดิตแล้ว ${baht(it.credit_used)} บาท</span>` : ""}</span><b>${baht(it.amount)}</b></label>`).join("") +
-      (list.length > 1 ? `<button class="ghost" id="btnAll" style="margin-top:6px">เลือกทั้งหมด</button>` : "");
+      (list.length > 1 ? `<button class="ghost" id="btnAll" style="margin-top:6px">เลือกทั้งหมด</button>` : "") + advHint;
     const boxes = [...box.querySelectorAll(".pitem")];
     boxes.forEach((c, i) => (c.onchange = () => {
       // ต้องเลือกต่อเนื่องจากรายการแรก: เลือกได้เมื่อรายการก่อนหน้าถูกเลือก · เอาออกแล้วรายการหลังจากนั้นออกด้วย
