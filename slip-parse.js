@@ -222,7 +222,35 @@ function acctCompare(cand, acct) {
  * ตรวจว่าสลิปโอนเข้าบัญชีของนิติฯ หรือไม่
  * targets = { accounts: ["0123456789", …], names: ["นิติบุคคลหมู่บ้านจัดสรรศุภาลัยวิลล์ รามอินทรา 117", ชื่อเรียกอื่น…] }
  */
+/** คำขึ้นต้นชื่อผู้รับที่นิติฯ ตั้ง (เช่น "นิติบุคคลหมู่บ้าน", "Supalai%") → regex เทียบต้นบรรทัด (% = อะไรก็ได้ · ท้ายคำถือว่ามี % เสมอ) */
+const RECV_LEAD = /^(?:ไปยัง|ถึง|ผู้รับ(?:เงิน)?|รับเงิน|เข้าบัญชี|โอนไป(?:ยัง)?|ชื่อบัญชี|บัญชีปลายทาง|ปลายทาง|to|receiver|payee|recipient|accountname)/;
+function prefixRegex(p, mark) {
+  const parts = String(p ?? "").split("%").map((x) => (mark ? skel(normName(x)) : normName(x)).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (!parts.join("")) return null;
+  return new RegExp("^" + parts.join(".*"));
+}
+/** บรรทัดในสลิปที่ขึ้นต้นด้วยคำที่ตั้งไว้ (ตัดไอคอน/สัญลักษณ์ และคำนำ เช่น "ไปยัง" ออกก่อน · เทียบแบบตัดสระ/วรรณยุกต์ด้วย) */
+export function receiverPrefixHit(text, prefixes) {
+  const pats = (prefixes ?? []).map((p) => String(p ?? "").trim()).filter(Boolean);
+  if (!pats.length) return null;
+  const lines = String(text ?? "").split(/\r?\n/);
+  for (const line of lines) {
+    let n = normName(line).replace(/^[^a-z\u0E01-\u0E4E]+/, "");
+    for (let i = 0; i < 2; i++) n = n.replace(RECV_LEAD, "").replace(/^[^a-z\u0E01-\u0E4E]+/, "");
+    if (n.length < 2) continue;
+    for (const p of pats) {
+      const r1 = prefixRegex(p, false);
+      const r2 = prefixRegex(p, true);
+      if ((r1 && r1.test(n)) || (r2 && r2.test(skel(n)))) return p;
+    }
+  }
+  return null;
+}
+
 export function checkReceiver(text, targets) {
+  // คำขึ้นต้นชื่อผู้รับที่นิติฯ ตั้งไว้ (ธนาคารบางแห่งแสดงชื่อปลายทางไม่ครบ) → ถือว่าผ่าน
+  const pre = receiverPrefixHit(text, targets?.prefixes);
+  if (pre) return { status: "MATCH", account: null, name: pre, by: "prefix" };
   const accts = (targets?.accounts ?? []).map((a) => String(a ?? "").replace(/\D/g, "")).filter((a) => a.length >= 6);
   const names = (targets?.names ?? []).map((x) => String(x ?? "").trim()).filter(Boolean);
   const cands = accountCandidates(text);

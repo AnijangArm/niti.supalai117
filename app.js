@@ -1113,7 +1113,7 @@ function viewProfile() {
   const h = house();
   return `${pageHead("โปรไฟล์", `บ้าน ${esc(h?.house_no)} · ${isOwnerLine() ? "เจ้าของบ้าน" : "ผู้อยู่อาศัย / ผู้ติดต่อ"}`, "profile", "mint")}${msg()}
   <div class="card"><h2>บ้านที่ผูกกับ LINE นี้</h2>
-    ${me.houses.map((x) => `<div class="row"><div>บ้าน ${esc(x.house_no)}${x.provisional ? ` <span class="badge b-warn">รอยืนยัน</span>` : ""}</div><div>${x.is_primary ? `<span class="badge b-ok">เจ้าของบ้าน (ผู้ติดต่อหลัก)</span>` : `<span class="badge">ผู้อยู่อาศัย / ผู้ติดต่อ</span>`}</div></div>`).join("")}
+    ${me.houses.map((x) => `<div class="row"><div>บ้าน ${esc(x.house_no)}${x.provisional ? ` <span class="badge b-warn">รอยืนยัน</span>` : ""}</div><div>${x.is_primary || x.expect_primary ? `<span class="badge b-ok">เจ้าของบ้าน (ผู้ติดต่อหลัก)</span>` : `<span class="badge">ผู้อยู่อาศัย / ผู้ติดต่อ</span>`}</div></div>`).join("")}
     ${me.houses.length > 1 ? `<label>ดูข้อมูลของบ้าน</label>${houseSelect()}` : ""}
     <div class="row" style="border:0;margin-top:6px"><div class="muted">พื้นที่บ้าน ${esc(h?.house_no)}</div><div><b>${h?.data?.land_area ? `${Number(h.data.land_area).toLocaleString("th-TH", { maximumFractionDigits: 2 })} ตร.วา` : "-"}</b></div></div>
     <div class="muted">พื้นที่ใช้คำนวณค่าส่วนกลาง · ไม่ตรงโฉนด? <a href="#request" onclick="window.__preKind='AREA'">แจ้งแก้พื้นที่</a></div>
@@ -1140,7 +1140,8 @@ const TITLES = ["นาย", "นาง", "นางสาว", "ด.ช.", "ด
 const pendingProfile = () =>
   (me.requests ?? []).find((r) => r.kind === "PROFILE" && r.house_no === house()?.house_no && ["NEW", "RECEIVED", "IN_APPROVAL"].includes(r.status));
 /** LINE นี้เป็นเจ้าของบ้าน (ผู้ติดต่อหลักของบ้าน) หรือไม่ — เซ็นแบบฟอร์มออนไลน์ได้เฉพาะเจ้าของบ้าน */
-const isOwnerLine = () => !!house()?.is_primary;
+// ผู้ผูกคนแรกที่รอซิงก์ (expect_primary) จะเป็นผู้ติดต่อหลัก → กรอกโปรไฟล์/ยื่นส่วนลดแบบเจ้าของบ้านได้ทันที
+const isOwnerLine = () => !!(house()?.is_primary || house()?.expect_primary);
 const joinName = (o) => {
   const t = o?.title || "";
   return `${t}${t && ["บริษัท", "ห้างหุ้นส่วนจำกัด", "นิติบุคคล"].includes(t) ? " " : ""}${o?.first_name || ""}${o?.last_name ? ` ${o.last_name}` : ""}`.trim();
@@ -1161,7 +1162,8 @@ const nameAwaitingStaff = () => {
 };
 function ownerCard() {
   const h = house();
-  if (!h?.data) return "";
+  // บ้านที่เพิ่งผูก (รอซิงก์): ผู้ติดต่อหลักกรอกโปรไฟล์ได้เลย (เพื่อยื่นขอส่วนลด) · คนอื่นยังไม่แสดง
+  if (!h?.data && !(h?.provisional && h?.expect_primary)) return "";
   const o = ownerView();
   const pend = pendingProfile();
   const r = (k, v) => `<div class="row" style="border:0"><div class="muted">${k}</div><div style="text-align:right">${esc(v || "-")}</div></div>`;
@@ -1298,7 +1300,9 @@ const discOf = () => {
   // คำขอที่เพิ่งยื่นแต่นิติฯ ยังไม่ซิงก์ → ถือว่ารอพิจารณา
   if (pendingDiscount() && (!d || !["APPROVED", "APPROVED_FUTURE", "PENDING", "RETURNED"].includes(d.state)))
     return { ...(d ?? { docs: [], history: [] }), state: "PENDING", note: "นิติฯ จะรับเรื่องในรอบซิงก์ถัดไป" };
-  return d ?? { state: house()?.data?.compliance ? "APPROVED" : "NONE", docs: [], history: [], from: house()?.data?.compliance?.from, to: house()?.data?.compliance?.to };
+  // บ้านที่เพิ่งผูก (ยังไม่มีรายละเอียดจนกว่านิติฯ จะซิงก์) → ใช้สถานะย่อจากโปรแกรม ยื่นคำขอได้ทันที
+  if (!d && !house()?.data && house()?.lite?.ds) return { state: house().lite.ds, docs: [], history: [], lite: true };
+  return d ?? { state: house()?.data?.compliance ? "APPROVED" : "NONE", docs: [], history: [], from: house()?.data?.compliance?.from, to: house()?.data?.compliance?.to, lite: !house()?.data };
 };
 /** ปิดรับคำขอส่วนลดแล้ว → วันสุดท้าย (YYYY-MM-DD) · "" = ยังเปิดรับ (ตั้งที่ค่าระบบในโปรแกรม) */
 const discountClosed = () => {
@@ -1317,6 +1321,7 @@ function viewDiscount() {
     ${period ? `<div class="muted">${["PENDING", "RETURNED"].includes(d.state) ? "ช่วงที่ขอ" : "ช่วงที่มีผล"}: ${esc(period)}</div>` : ""}
     ${d.note ? `<div class="alert ${["REJECTED", "REVOKED"].includes(d.state) ? "err" : "info"}" style="margin-top:8px">${["REJECTED", "REVOKED"].includes(d.state) ? "เหตุผล: " : ""}${esc(d.note)}</div>` : ""}
     ${["APPROVED", "APPROVED_FUTURE"].includes(d.state) ? `<div class="muted" style="margin-top:6px">ระบบหักส่วนลดให้อัตโนมัติในหน้าแจ้งชำระ</div>` : ""}
+    ${d.lite ? `<div class="alert info" style="margin-top:8px">ผูกบัญชีแล้ว รอนิติฯ ยืนยัน — <b>ยื่นคำขอได้เลย</b> · รายละเอียด/เอกสารจะแสดงหลังนิติฯ ซิงก์รอบถัดไป${me.as_of ? ` (ซิงก์ล่าสุด ${esc(thDateTime(me.as_of))})` : ""}</div>` : ""}
   </div>
   <div class="card"><h2>เอกสารของฉัน</h2>
     ${(d.docs ?? []).length ? d.docs.map((x) => `<div class="row"><div style="min-width:0">${esc(x.label)}${x.status ? ` <span class="badge ${DOCST[x.status] ?? ""}">${esc(x.status_label ?? x.status)}</span>` : ""}${x.status_note ? `<div class="muted">${["REJECTED", "REVOKED", "CANCELLED"].includes(x.status) ? "เหตุผล: " : ""}${esc(x.status_note)}</div>` : ""}<div class="muted">ยื่นเมื่อ ${thDateTime(x.at)}</div></div><button class="ghost doc" data-id="${x.id}" style="width:auto;margin:0;padding:6px 14px;white-space:nowrap;flex:0 0 auto;align-self:center">เปิดดู</button></div>`).join("") : `<div class="muted">ยังไม่มีเอกสาร${d.state === "PENDING" ? " (เอกสารจะแสดงหลังนิติฯ ซิงก์ข้อมูล)" : ""}</div>`}
@@ -1335,7 +1340,8 @@ function viewDiscount() {
   const isOwner = isOwnerLine();
   // เจ้าของบ้าน (ผู้ติดต่อหลัก): ต้องกรอกโปรไฟล์ (ข้อมูลเจ้าของบ้าน) ก่อนยื่นทุกแบบ
   // ผู้ติดต่ออื่น/ผู้เช่า: เซ็นออนไลน์ไม่ได้ แต่อัปโหลดแบบฟอร์มที่เซ็นเองได้เสมอ (ไม่ต้องรอโปรไฟล์เจ้าของบ้าน)
-  if (!o && isOwner)
+  // บ้านที่เพิ่งผูก: โปรแกรมมีโปรไฟล์เจ้าของแล้ว (แต่ยังไม่ส่งรายละเอียดมา) → ไม่ต้องกรอกซ้ำ ใช้แบบอัปโหลดได้
+  if (!o && isOwner && !(house()?.lite?.hp))
     return `${status}<div class="card" id="needProfile"><h2>กรอกโปรไฟล์ก่อนยื่นคำขอ</h2>
       ${hero("profile", "ก่อนยื่นขอส่วนลด กรอก<b>ข้อมูลเจ้าของบ้าน</b>ในโปรไฟล์ก่อนนะครับ ใช้เวลาไม่ถึง 1 นาที")}
       <button onclick="window.__openProfileForm=true;location.hash='#profile'">แก้ไขโปรไฟล์</button>
@@ -2174,7 +2180,7 @@ function viewPayHub(tab) {
   return `${pageHead("แจ้งชำระ", "ดูยอด โอนแล้วแนบสลิป และดูใบเสร็จ", null, "peach")}${tabs}${financeLocked() ? viewFinanceSoon() : testerNote() + (payNeedsProfile(tab) ? viewPayNeedProfile() : PAY_TABS[tab][0]())}`;
 }
 /** เจ้าของบ้าน (ผู้ติดต่อหลัก) ต้องกรอกโปรไฟล์ก่อนแจ้งชำระ — ดูยอด/ใบเสร็จได้ตามปกติ */
-const payNeedsProfile = (tab) => tab === "pay" && isOwnerLine() && !ownerView();
+const payNeedsProfile = (tab) => tab === "pay" && !!house()?.is_primary && !ownerView();
 function viewPayNeedProfile() {
   return `${msg()}<div class="card" id="needProfile"><h2>กรอกโปรไฟล์ก่อนแจ้งชำระ</h2>
     ${hero("profile", "ก่อนแจ้งชำระ กรอก<b>ข้อมูลเจ้าของบ้าน</b>ในโปรไฟล์ก่อนนะครับ ใช้ออกใบเสร็จให้ถูกต้อง ใช้เวลาไม่ถึง 1 นาที")}
