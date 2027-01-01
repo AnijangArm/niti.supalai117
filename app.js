@@ -1119,7 +1119,7 @@ function viewNotices() {
   </div>`;
 }
 
-const KIND_TH = { CONTACT: "แก้ข้อมูลติดต่อ / ข้อมูลใบเสร็จ", OWNER: "เปลี่ยนเจ้าของบ้าน", AREA: "แก้ไขพื้นที่", PLAN: "เปลี่ยนแผนชำระ", DISCOUNT: "ขอส่วนลดตามระเบียบ", UNLINK: "ยกเลิกการผูก", OTHER: "อื่น ๆ / ติดต่อนิติฯ", PROFILE: "แก้ไขข้อมูลของฉัน", DEBT_PLAN: "ขอผ่อนชำระหนี้", DEBT_REDUCE: "ขอลดหนี้", SUPPORT: "ติดต่อแอดมิน", PHONE: "เพิ่มเบอร์ติดต่อ", SOI: "แก้ไขเลขที่ซอย / ถนน", CONSTRUCTION: "แจ้งก่อสร้าง / ต่อเติม" };
+const KIND_TH = { CONTACT: "แก้ข้อมูลติดต่อ / ข้อมูลใบเสร็จ", OWNER: "เปลี่ยนเจ้าของบ้าน", AREA: "แก้ไขพื้นที่", PLAN: "เปลี่ยนแผนชำระ", DISCOUNT: "ขอส่วนลดตามระเบียบ", UNLINK: "ยกเลิกการผูก", OTHER: "อื่น ๆ / ติดต่อนิติฯ", PROFILE: "แก้ไขข้อมูลของฉัน", DEBT_PLAN: "ขอผ่อนชำระหนี้", DEBT_REDUCE: "ขอลดหนี้", SUPPORT: "ติดต่อแอดมิน", PHONE: "เพิ่มเบอร์ติดต่อ", SOI: "แก้ไขเลขที่ซอย / ถนน", CONSTRUCTION: "แจ้งก่อสร้าง / ต่อเติม", RECEIPT_NAME: "ชื่อในใบเสร็จ" };
 function viewProfile() {
   const h = house();
   return `${pageHead("โปรไฟล์", `บ้าน ${esc(h?.house_no)} · ${isOwnerLine() ? "เจ้าของบ้าน" : "ผู้อยู่อาศัย / ผู้ติดต่อ"}`, "profile", "mint")}${msg()}
@@ -1133,6 +1133,7 @@ function viewProfile() {
     <button class="ghost" onclick="location.hash='#link'">ผูกบ้านเพิ่ม</button>
   </div>
   ${ownerCard()}
+  ${receiptNameCard()}
   <div class="card"><h2>ส่วนลดค่าส่วนกลาง (ปฏิบัติตามระเบียบ)</h2>
     <div class="row" style="border:0"><div class="muted">สถานะ</div><div>${dBadge(discOf().state)}</div></div>
     <button class="ghost" onclick="location.hash='#discount'">${discOf().state === "NONE" && !discountClosed() ? "ยื่นคำขอส่วนลด" : "ดูสถานะ / เอกสาร"}</button>
@@ -1265,10 +1266,49 @@ function contactsCard() {
       ${c.phone || c.phone2 ? `<a class="callbtn" href="tel:${esc(tel(c.phone || c.phone2))}"><img src="${MASCOT("phone")}" alt="" />โทร</a>` : ""}</div>`).join("")}`).join("")}
   </div>`;
 }
+/** ชื่อในใบเสร็จ: เจ้าของบ้านเลือกเอง (ไม่ต้องอนุมัติ มีผลกับการแจ้งชำระครั้งถัดไปทันที) · ค่าเริ่มต้น = ไม่ประสงค์รับใบเสร็จระบุชื่อ (ใช้ชื่อ LINE) */
+function receiptNameCard() {
+  const h = house();
+  if (!h) return "";
+  const named = !!h.receipt_named;
+  const o = ownerView();
+  const ownerName = o?.name || joinName(o || {}) || "";
+  const lineName = me.user?.name || "ชื่อ LINE";
+  const can = isOwnerLine();
+  const opt = (v, title, sub) => `<label class="radio" style="align-items:flex-start;margin:8px 0"><input type="radio" name="rname" value="${v}" ${(v === "1") === named ? "checked" : ""} ${can ? "" : "disabled"} style="margin-top:4px" /><span><b>${title}</b><br><span class="muted">${sub}</span></span></label>`;
+  return `<div class="card" id="receiptName"><h2>ชื่อในใบเสร็จ — บ้าน ${esc(h.house_no)}</h2>
+    ${opt("0", "ไม่ประสงค์รับใบเสร็จระบุชื่อ", `ใบเสร็จแสดงชื่อ LINE ของผู้แจ้งชำระ (เช่น “${esc(lineName)}”)`)}
+    ${opt("1", "ระบุชื่อ-นามสกุลจากโปรไฟล์บ้าน", ownerName ? `ใบเสร็จแสดง “${esc(ownerName)}”` : "ต้องกรอกโปรไฟล์ (ชื่อ-นามสกุลเจ้าของบ้าน) ก่อน")}
+    ${can ? `<button class="ghost" id="btnRName" disabled>บันทึกการเลือก</button><p class="muted">มีผลกับการแจ้งชำระครั้งถัดไปทันที ไม่ต้องรอนิติฯ อนุมัติ · ระบบบันทึกประวัติการเปลี่ยนทุกครั้ง</p>`
+      : `<div class="alert info" style="margin-top:8px"><span class="badge b-ro">ดูได้อย่างเดียว</span> เปลี่ยนได้เฉพาะ<b>เจ้าของบ้าน</b> (ผู้ติดต่อหลัก)</div>`}
+  </div>`;
+}
+function bindReceiptName() {
+  const btn = document.getElementById("btnRName");
+  if (!btn) return;
+  const cur = () => document.querySelector('input[name="rname"]:checked')?.value;
+  const init = cur();
+  document.querySelectorAll('input[name="rname"]').forEach((r) => (r.onchange = () => (btn.disabled = cur() === init)));
+  btn.onclick = async () => {
+    const named = cur() === "1";
+    btn.disabled = true;
+    btn.textContent = "กำลังบันทึก…";
+    try {
+      await api("request", { house_id: houseId, kind: "RECEIPT_NAME", detail: named ? "ใบเสร็จระบุชื่อ-นามสกุลจากโปรไฟล์บ้าน" : "ไม่ประสงค์รับใบเสร็จระบุชื่อ (ใช้ชื่อ LINE)", payload: { named } });
+      setFlash("ok", named ? "บันทึกแล้ว — ใบเสร็จจะระบุชื่อ-นามสกุลจากโปรไฟล์บ้าน ตั้งแต่การแจ้งชำระครั้งถัดไป" : "บันทึกแล้ว — ใบเสร็จจะใช้ชื่อ LINE ตั้งแต่การแจ้งชำระครั้งถัดไป");
+      await load();
+      render();
+    } catch (err) {
+      setFlash("err", err.message);
+      render();
+    }
+  };
+}
 function bindProfile() {
   bindHouseSelect();
   bindStaffCard();
   bindOwnerCard();
+  bindReceiptName();
   if (window.__scrollStars) {
     window.__scrollStars = false;
     setTimeout(() => document.getElementById("stars")?.scrollIntoView({ behavior: "smooth" }), 60);

@@ -229,7 +229,38 @@ function prefixRegex(p, mark) {
   if (!parts.join("")) return null;
   return new RegExp("^" + parts.join(".*"));
 }
-/** บรรทัดในสลิปที่ขึ้นต้นด้วยคำที่ตั้งไว้ (ตัดไอคอน/สัญลักษณ์ และคำนำ เช่น "ไปยัง" ออกก่อน · เทียบแบบตัดสระ/วรรณยุกต์ด้วย) */
+/** จำนวนตัวอักษรที่ยอมให้ OCR อ่านผิดได้: ~1 ตัวต่อ 10 ตัว (คำสั้นกว่า 10 ตัวต้องตรงทุกตัว) */
+const tolerance = (len) => Math.floor(len / 10);
+/** ระยะแก้ไขน้อยสุดระหว่าง pat กับ "ส่วนต้น" ของ s (ตัวแทน/เพิ่ม/ลบ 1 ตัว = 1) */
+function prefixDistance(pat, s) {
+  const m = pat.length;
+  let prev = Array.from({ length: m + 1 }, (_, i) => i);
+  let best = prev[m];
+  for (let j = 1; j <= Math.min(s.length, m + tolerance(m) + 2); j++) {
+    const cur = [j];
+    for (let i = 1; i <= m; i++) cur[i] = Math.min(prev[i] + 1, cur[i - 1] + 1, prev[i - 1] + (pat[i - 1] === s[j - 1] ? 0 : 1));
+    prev = cur;
+    best = Math.min(best, cur[m]);
+  }
+  return best;
+}
+/** มี pat อยู่ที่ใดก็ได้ใน s โดยอ่านผิดได้ไม่เกิน k ตัว (Sellers) */
+function approxIncludes(s, pat, k) {
+  if (!pat) return false;
+  if (k <= 0) return s.includes(pat);
+  const m = pat.length;
+  let prev = Array.from({ length: m + 1 }, (_, i) => i);
+  for (let j = 1; j <= s.length; j++) {
+    const cur = [0];
+    for (let i = 1; i <= m; i++) cur[i] = Math.min(prev[i] + 1, cur[i - 1] + 1, prev[i - 1] + (pat[i - 1] === s[j - 1] ? 0 : 1));
+    if (cur[m] <= k) return true;
+    prev = cur;
+  }
+  return false;
+}
+/** บรรทัดในสลิปที่ขึ้นต้นด้วยคำที่ตั้งไว้ (ตัดไอคอน/สัญลักษณ์ และคำนำ เช่น "ไปยัง" ออกก่อน · เทียบแบบตัดสระ/วรรณยุกต์ด้วย)
+ *  คำที่ไม่มี % ตรงกลาง: ยอมให้ OCR อ่านผิดได้ ~1 ตัวต่อ 10 ตัว (เช่น "จัดสรร" อ่านเป็น "จัดสธร")
+ *  คำขึ้นต้นภาษาไทย: ตัดตัวอังกฤษ/ตัวเลขที่ OCR อ่านจากโลโก้ธนาคารหน้าชื่อออกก่อน (เช่น "Wa (9 นิติบุคคล…") */
 export function receiverPrefixHit(text, prefixes) {
   const pats = (prefixes ?? []).map((p) => String(p ?? "").trim()).filter(Boolean);
   if (!pats.length) return null;
@@ -238,13 +269,32 @@ export function receiverPrefixHit(text, prefixes) {
     let n = normName(line).replace(/^[^a-z\u0E01-\u0E4E]+/, "");
     for (let i = 0; i < 2; i++) n = n.replace(RECV_LEAD, "").replace(/^[^a-z\u0E01-\u0E4E]+/, "");
     if (n.length < 2) continue;
+    const nThai = n.replace(/^[^\u0E01-\u0E4E]{1,8}(?=[\u0E01-\u0E4E])/, "");
     for (const p of pats) {
+      const thaiFirst = /^[\u0E01-\u0E4E]/.test(normName(p));
+      const subject = thaiFirst ? nThai : n;
       const r1 = prefixRegex(p, false);
       const r2 = prefixRegex(p, true);
-      if ((r1 && r1.test(n)) || (r2 && r2.test(skel(n)))) return p;
+      if ((r1 && r1.test(subject)) || (r2 && r2.test(skel(subject)))) return p;
+      // ยอมอ่านผิดเล็กน้อย (เฉพาะคำที่ไม่มี % ตรงกลาง)
+      const core = normName(p.replace(/%+$/, ""));
+      if (!core.includes("%") && core.length >= 10) {
+        // 3 ตัวแรกต้องตรง (กัน "นาย นิติบุคคล…" = มีคำอื่นนำหน้า ถือว่าไม่ได้ขึ้นต้นด้วยคำนี้)
+        if (subject.startsWith(core.slice(0, 3)) && prefixDistance(core, subject) <= tolerance(core.length)) return p;
+        const sk = skel(core), ss = skel(subject);
+        if (sk.length >= 10 && ss.startsWith(sk.slice(0, 3)) && prefixDistance(sk, ss) <= tolerance(sk.length)) return p;
+      }
     }
   }
   return null;
+}
+/** เลขบัญชีแบบสั้นที่เห็นเฉพาะตัวท้าย เช่น "x-0354", "xx0354", "***0354" (SCB/บางธนาคาร) → ["0354"] */
+export function accountTails(text) {
+  const t = toArabic(String(text ?? ""));
+  const out = [];
+  const re = new RegExp(`(?:^|[^0-9A-Za-z${MASK_CH}])[${MASK_CH}]{1,8}[ \\-]?(\\d{4,6})(?![0-9\\-])`, "g");
+  for (const m of t.matchAll(re)) out.push(m[1]);
+  return [...new Set(out)];
 }
 
 export function checkReceiver(text, targets) {
@@ -255,10 +305,15 @@ export function checkReceiver(text, targets) {
   const names = (targets?.names ?? []).map((x) => String(x ?? "").trim()).filter(Boolean);
   const cands = accountCandidates(text);
   // เลขบัญชีตรง: ตัวที่มองเห็นตรงทั้งหมด อย่างน้อย 3 ตัว
-  const acctHit = cands.find((c) => accts.some((a) => {
+  let acctHit = cands.find((c) => accts.some((a) => {
     const r = acctCompare(c, a);
     return r.diff === 0 && r.same >= 3;
   }));
+  // เลขบัญชีแบบสั้น (เห็นเฉพาะ 4–6 ตัวท้าย เช่น "x-0354") ตรงกับตัวท้ายของบัญชีนิติฯ
+  if (!acctHit) {
+    const tail = accountTails(text).find((d) => accts.some((a) => a.endsWith(d)));
+    if (tail) acctHit = "x" + tail;
+  }
   // ชื่อตรง: ส่วนที่ไม่ใช่คำทั่วไป (เช่น "ศุภาลัยวิลล์…") อย่างน้อย 6 ตัวแรก หรือชื่อเรียกอื่นที่นิติฯ ตั้ง · เทียบแบบตัดสระ/วรรณยุกต์ด้วย
   const nt = normName(text);
   const ns = skel(nt);
@@ -267,7 +322,9 @@ export function checkReceiver(text, targets) {
     const core = nameCore(n);
     const key = core.length >= 4 ? core.slice(0, Math.min(core.length, 8)) : normName(n);
     if (key.length < 4) continue;
-    if (nt.includes(key) || (skel(key).length >= 4 && ns.includes(skel(key)))) {
+    // ยอมอ่านผิด 1 ตัวเมื่อคำหลักยาวพอ (เช่น "วิลล์" อ่านเป็น "ริลล์")
+    const kk = key.length >= 8 ? 1 : 0;
+    if (nt.includes(key) || (skel(key).length >= 4 && ns.includes(skel(key))) || approxIncludes(nt, key, kk) || (skel(key).length >= 6 && approxIncludes(ns, skel(key), kk))) {
       nameHit = n;
       break;
     }
