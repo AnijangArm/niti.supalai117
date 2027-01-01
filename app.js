@@ -2360,7 +2360,7 @@ window.addEventListener("hashchange", () => me && render());
     const pc = new URLSearchParams(location.search).get("code");
     if (pc && /^[A-Za-z0-9-]{4,12}$/.test(pc)) window.__prefillCode = pc.toUpperCase();
     // ปุ่ม "แผนชำระ" ใน Rich menu → หน้าแจ้งชำระ (เลือกแผนตอนจ่าย)
-    if (v && !location.hash) location.hash = "#" + (v === "plan" || v === "pay" ? "balance" : v === "contacts" ? "phones" : v); // เมนูแจ้งชำระเริ่มที่แท็บ "ยอดค้างชำระ"
+    if (v && !location.hash) location.hash = "#" + (v === "plan" || v === "pay" ? "balance" : v === "paynow" ? "pay" : v === "contacts" ? "phones" : v); // paynow = ปุ่ม "แจ้งชำระ" ใน Rich menu 8 ช่อง → แท็บแจ้งชำระโดยตรง // เมนูแจ้งชำระเริ่มที่แท็บ "ยอดค้างชำระ"
     await load();
     render();
   } catch (err) {
