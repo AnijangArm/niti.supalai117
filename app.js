@@ -871,9 +871,16 @@ function renderItems() {
   } else {
     box.innerHTML = list.map((it, i) => `<label class="pick" for="pi${i}"><input type="checkbox" class="pitem round" id="pi${i}" data-i="${i}" ${i === 0 ? "checked" : i > 1 ? "disabled" : ""} />
       <span class="ptext">${esc(it.label)}${it.isBlock ? `<span class="muted"> · ลด ${Number(it.discount_pct)}%${it.due ? ` · ครบกำหนด ${esc(thDate(it.due))}` : ""}</span>` : ""}${it.compliance ? ` <span class="tag">ส่วนลดระเบียบ</span>` : ""}${Number(it.credit_used) > 0 ? `<br><span class="muted">หักเครดิตแล้ว ${baht(it.credit_used)} บาท</span>` : ""}</span><b>${baht(it.amount)}</b></label>`).join("") +
+      `<div id="firstHint" class="muted hidden" style="margin-top:4px">รายการแรก (เก่าสุด) ต้องชำระทุกครั้ง จึงยกเลิกการเลือกไม่ได้</div>` +
       (list.length > 1 ? `<button class="ghost" id="btnAll" style="margin-top:6px">เลือกทั้งหมด</button>` : "") + advHint;
     const boxes = [...box.querySelectorAll(".pitem")];
     boxes.forEach((c, i) => (c.onchange = () => {
+      // รายการแรก (เก่าสุด) ต้องชำระเสมอ → แตะแล้วไม่หลุดการเลือก (เดิมแตะวงกลมที่เลือกอยู่แล้วจะยกเลิก ทำให้ส่งไม่ได้ "กรุณาเลือกรายการที่จะชำระ")
+      if (i === 0 && !c.checked) {
+        c.checked = true;
+        const hint = document.getElementById("firstHint");
+        if (hint) hint.classList.remove("hidden");
+      }
       // ต้องเลือกต่อเนื่องจากรายการแรก: เลือกได้เมื่อรายการก่อนหน้าถูกเลือก · เอาออกแล้วรายการหลังจากนั้นออกด้วย
       if (!c.checked) boxes.slice(i + 1).forEach((x) => (x.checked = false));
       boxes.forEach((x, j) => (x.disabled = j > 0 && !boxes[j - 1].checked));
@@ -1035,6 +1042,8 @@ async function submitPay(e) {
     return alert("กรุณาระบุว่าชำระค่าอะไร");
   }
   const items = cat === "COMMON" ? selectedItems() : [];
+  if (cat === "COMMON" && !payList(payPlan()).length)
+    return alert(payPlan() === "M1" ? "บ้านนี้ไม่มียอดค่าส่วนกลางที่ต้องชำระในตอนนี้ (ชำระครบแล้ว หรือบิลเดือนถัดไปยังไม่ออก)\n\nต้องการชำระล่วงหน้า เลือกแผนราย 6 เดือนหรือรายปี (ในช่วงที่เปิดให้เลือก)" : "ไม่มีรายการที่ชำระได้ในแผนนี้");
   if (cat === "COMMON" && !items.length) return alert("กรุณาเลือกรายการที่จะชำระ");
   if (cat === "COMMON" && netOf(items).total === 0) return alert("เครดิตคงเหลือครอบคลุมยอดที่เลือกแล้ว ไม่ต้องชำระเพิ่ม — ระบบจะหักให้อัตโนมัติเมื่อออกบิล");
   const periods = items.map((x) => x.label).join(", ");
