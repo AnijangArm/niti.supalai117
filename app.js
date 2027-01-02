@@ -963,7 +963,11 @@ async function resizeImage(file) {
   return { canvas: c, ctx, dataUrl: c.toDataURL("image/jpeg", 0.85) };
 }
 
+let slipReading = false;
 async function readSlip(file) {
+  slipReading = true;
+  const btn = document.getElementById("btnPay");
+  if (btn) btn.disabled = true;
   const st = document.getElementById("ocrState");
   st.classList.remove("ocr-bad");
   st.textContent = "กำลังอ่านสลิป…";
@@ -980,6 +984,14 @@ async function readSlip(file) {
       const code = window.jsQR && window.jsQR(im.data, im.width, im.height);
       if (code) qr = parseSlipQr(code.data);
     } catch (_) {}
+    // เก็บผล QR ทันที — ถ้าอ่านตัวอักษร (OCR) ไม่สำเร็จ ยังมีเลขอ้างอิงจาก QR ให้ระบบยืนยันสลิปได้
+    if (qr) {
+      slip.ocr = mergeSlip(null, qr);
+      slip.ocr.qr = true;
+      slip.engine = "qr";
+      if (qr.reference_no) document.getElementById("pref").value = qr.reference_no;
+      if (qr.bank_name) document.getElementById("pbank").value = qr.bank_name;
+    }
     let ocr = null;
     let receiver = null;
     if (window.Tesseract) {
@@ -1012,7 +1024,11 @@ async function readSlip(file) {
     if (v.reference_no) document.getElementById("pref").value = v.reference_no;
     st.textContent = v.amount || v.reference_no ? "อ่านสลิปแล้ว — กรุณาตรวจค่าด้านล่าง" : "อ่านสลิปไม่ได้ กรุณากรอกเอง";
   } catch (err) {
-    st.textContent = "อ่านสลิปไม่ได้ กรุณากรอกเอง";
+    st.textContent = slip?.ocr?.qr ? "อ่าน QR บนสลิปแล้ว — กรุณาตรวจค่าด้านล่าง" : "อ่านสลิปไม่ได้ กรุณากรอกเอง";
+  } finally {
+    slipReading = false;
+    const b = document.getElementById("btnPay");
+    if (b) b.disabled = false;
   }
 }
 
@@ -1054,6 +1070,7 @@ async function submitPay(e) {
   const body = { house_id: houseId, pay_category: cat, pay_detail: cat === "OTHER" ? detail : "", method_code: m.code, amount: document.getElementById("amount").value, period_note: periods };
   if (cat === "COMMON") Object.assign(body, { pay_plan: payPlan(), pay_items: items.map((x) => x.key) });
   if (!m.is_cash) {
+    if (slipReading) return alert("ระบบกำลังอ่านสลิป กรุณารอสักครู่แล้วกดส่งอีกครั้ง");
     if (!slip) return alert("กรุณาแนบรูปสลิป");
     if (slip.ocr?.receiver?.status === "MISMATCH" && !confirm("สลิปนี้ดูเหมือนโอนเข้าบัญชีอื่น ไม่ใช่บัญชีของนิติฯ\n\nถ้ามั่นใจว่าโอนเข้าบัญชีนิติฯ ถูกต้อง กด \"ตกลง\" เพื่อส่ง (นิติฯ จะตรวจสอบอีกครั้ง)\nถ้าไม่แน่ใจ กด \"ยกเลิก\" แล้วเลือกสลิปใหม่")) return;
     Object.assign(body, {
