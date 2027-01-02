@@ -773,12 +773,15 @@ function payList(plan) {
   const byKey = Object.fromEntries((p.monthly ?? []).map((x) => [x.key, x]));
   return [...blk.before.map((k) => byKey[k]).filter(Boolean), { ...blk, isBlock: true }];
 }
+/** บ้านที่เพิ่งผูก LINE (รอนิติฯ ยืนยันในรอบซิงก์ถัดไป) — ยังไม่มียอดของบ้านในหน้า LINE */
+const waitSyncText = () => `บ้านนี้เพิ่งผูกบัญชี LINE — รอนิติฯ ยืนยันในรอบซิงก์ถัดไป ยอดค่าส่วนกลางจะแสดงและแจ้งชำระได้หลังซิงก์${me.as_of ? ` (ซิงก์ล่าสุด ${thDateTime(me.as_of)})` : ""}`;
 function viewPay() {
   const methods = me.methods ?? [];
   const m6 = openBlocks("M6").length > 0, m12 = openBlocks("M12").length > 0;
   return `${msg()}
   ${hero("pay", "โอนแล้วแนบสลิปได้เลยครับ ถ้ายอดตรง <b>ออกใบเสร็จให้อัตโนมัติ</b> ทันที")}
   <div class="card">${houseSelect()}
+    ${!house()?.data ? `<div class="alert info" id="payWaitSync" style="margin-top:8px">${esc(waitSyncText())}</div>` : ""}
     <label>ชำระค่าอะไร</label>
     <div class="radios">
       <label class="radio"><input type="radio" name="paycat" value="COMMON" checked /> ค่าส่วนกลาง</label>
@@ -867,7 +870,7 @@ function renderItems() {
   // รายเดือน: แสดงเฉพาะบิลที่ออกแล้วและยังไม่ชำระครบ · ชำระล่วงหน้าได้เฉพาะราย 6 เดือน / รายปี
   const advHint = payPlan() === "M1" ? `<div class="muted" style="margin-top:6px">ต้องการชำระล่วงหน้า เลือกแผนราย 6 เดือนหรือรายปี (ในช่วงที่เปิดให้เลือก)</div>` : "";
   if (!list.length) {
-    box.innerHTML = `<div class="muted">ไม่มียอดที่ต้องชำระ</div>${advHint}`;
+    box.innerHTML = !house()?.data ? `<div class="muted">รอนิติฯ ซิงก์ข้อมูลบ้านนี้ก่อน</div>` : `<div class="muted">ไม่มียอดที่ต้องชำระ</div>${advHint}`;
   } else {
     box.innerHTML = list.map((it, i) => `<label class="pick" for="pi${i}"><input type="checkbox" class="pitem round" id="pi${i}" data-i="${i}" ${i === 0 ? "checked" : i > 1 ? "disabled" : ""} />
       <span class="ptext">${esc(it.label)}${it.isBlock ? `<span class="muted"> · ลด ${Number(it.discount_pct)}%${it.due ? ` · ครบกำหนด ${esc(thDate(it.due))}` : ""}</span>` : ""}${it.compliance ? ` <span class="tag">ส่วนลดระเบียบ</span>` : ""}${Number(it.credit_used) > 0 ? `<br><span class="muted">หักเครดิตแล้ว ${baht(it.credit_used)} บาท</span>` : ""}</span><b>${baht(it.amount)}</b></label>`).join("") +
@@ -1042,6 +1045,7 @@ async function submitPay(e) {
     return alert("กรุณาระบุว่าชำระค่าอะไร");
   }
   const items = cat === "COMMON" ? selectedItems() : [];
+  if (cat === "COMMON" && !payList(payPlan()).length && !house()?.data) return alert(waitSyncText());
   if (cat === "COMMON" && !payList(payPlan()).length)
     return alert(payPlan() === "M1" ? "บ้านนี้ไม่มียอดค่าส่วนกลางที่ต้องชำระในตอนนี้ (ชำระครบแล้ว หรือบิลเดือนถัดไปยังไม่ออก)\n\nต้องการชำระล่วงหน้า เลือกแผนราย 6 เดือนหรือรายปี (ในช่วงที่เปิดให้เลือก)" : "ไม่มีรายการที่ชำระได้ในแผนนี้");
   if (cat === "COMMON" && !items.length) return alert("กรุณาเลือกรายการที่จะชำระ");
